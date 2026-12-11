@@ -35,7 +35,11 @@ from gdsplit import split, index as gd_index, Member  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.dirname(HERE)
-CODING = os.path.dirname(SDK)
+# The public workspace: sf-sdk sits in it, and each mod is its own repo in
+# WORKSPACE/mods/<id>. The originals (the friends-test build, the decompile,
+# the forks) are one level up, and are only ever READ (SPEC 13.1).
+WORKSPACE = os.path.abspath(os.environ.get("SF_WORKSPACE", os.path.dirname(SDK)))
+CODING = os.path.dirname(WORKSPACE)
 # Three copies of the game's scripts (3-way merge, like git):
 #   BASE     what the level editor fork started from (3.000.007, August 2026)
 #   VANILLA  the game as it is now on Steam (decompiled with the developer's OK)
@@ -44,16 +48,24 @@ BASE = os.environ.get("SF_BASE", os.path.join(CODING, "sir-fallen-multiplayer"))
 _CURRENT = os.path.join(CODING, "SIR FALLEN DECEMBER DECOMP")
 VANILLA = os.environ.get("SF_VANILLA", _CURRENT if os.path.isdir(_CURRENT) else BASE)
 FORK = os.environ.get("SF_FORK", os.path.join(CODING, "sir-fallen-level-editor"))
-MODS = os.path.join(SDK, "mods")
+MODS = os.path.abspath(os.environ.get("SF_MODS", os.path.join(WORKSPACE, "mods")))
 DIST = os.path.join(SDK, "dist")
-KEYS = os.path.join(SDK, "keys")
+KEYS = os.path.join(SDK, "keys")          # TEST keys in the workspace (git-ignored)
 PRIVATE = os.path.join(KEYS, "mods_private.pem")
 PUBLIC = os.path.join(KEYS, "mods_public.pem")
 RULES = os.path.join(HERE, "convert_rules.json")
 RESOLVED = os.path.join(HERE, "resolved")     # hand-merged members, one file each
 CONFLICTS = os.path.join(HERE, "conflicts")   # written by convert when a merge needs a hand
 CORE_EXT = os.path.join(MODS, "core", "res", "sfmods", "core", "ext")
+MANAGER_DIR = os.path.abspath(os.environ.get("SF_MANAGER", os.path.join(WORKSPACE, "sf-mod-manager")))
+PUBLISH = os.path.abspath(os.environ.get("SF_PUBLISH_DIR", os.path.join(WORKSPACE, "_local_publish")))
+INDEX_REPO = os.path.abspath(os.environ.get("SF_INDEX_REPO", os.path.join(WORKSPACE, "sf-mods-index")))
+# next = this workspace (SirFallenModdedNext, local server); live = the real names at launch.
+EDITION = os.environ.get("SF_EDITION", "next")
+USER_DIRS = {"next": "SirFallenModdedNext", "live": "SirFallenModded"}
+LOCAL_SERVER = "http://127.0.0.1:8790"
 
+# --- the old Pi route: only with `--target pi` AND SF_ALLOW_PI=1 (never from an agent)
 PI = os.environ.get("SF_PI", "<pi-user>@100.106.153.107")
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "HostKeyAlias=10.0.0.17"]
 PI_MODS_DIR = "sirfallen-levels/mods"
@@ -61,7 +73,35 @@ PI_MANAGER_DIR = "sirfallen-levels/manager"
 # The level server's public address, as the manager and the level editor use it
 # (sf-mod-manager/src/core/server.ts, le_online.gd SERVER).
 PUBLIC_SERVER = "https://computa.taildbdf60.ts.net:8443"
-MANAGER_DIR = os.environ.get("SF_MANAGER", os.path.join(CODING, "sf-mod-manager"))
+
+
+def _real(p):
+    return os.path.normcase(os.path.realpath(p))
+
+
+def _inside(p, root):
+    p, root = _real(p), _real(root)
+    return p == root or p.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def _originals():
+    """Folders sfmod must never write to: the friends-test build and the decompile."""
+    out = [BASE, VANILLA, FORK]
+    if os.path.isdir(CODING):
+        for d in os.listdir(CODING):
+            if d.startswith("sir-fallen-") or d in ("sf-mod-manager", "SIR FALLEN DECEMBER DECOMP"):
+                out.append(os.path.join(CODING, d))
+    return out
+
+
+def guard_write(path):
+    """Every write goes through here: inside WORKSPACE, never in an original (SPEC 13.1)."""
+    if not _inside(path, WORKSPACE):
+        die("refusing to write outside the workspace (%s): %s" % (WORKSPACE, path))
+    for o in _originals():
+        if _inside(path, o):
+            die("refusing to write into a read-only original (%s): %s" % (o, path))
+    return path
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
 VER_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -84,6 +124,7 @@ def load_json(path, default=None):
 
 
 def save_json(path, obj):
+    guard_write(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(obj, f, indent=2)
@@ -96,9 +137,26 @@ def read(path):
 
 
 def write(path, text):
+    guard_write(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+
+
+def rmtree(path):
+    guard_write(path)
+    shutil.rmtree(path)
+
+
+def copy_file(src, dest):
+    guard_write(dest)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copy2(src, dest)
+
+
+def remove(path):
+    guard_write(path)
+    os.remove(path)
 
 
 def sha256_file(path):
@@ -322,12 +380,12 @@ def cmd_convert(args):
     conflicts = []
     for d in (CORE_EXT, CORE_REPLACE, CONFLICTS):
         if os.path.isdir(d):
-            shutil.rmtree(d)
+            rmtree(d)
     for rel in list(replace):
         for f in (rel, rel + ".remap"):
             fp = os.path.join(MODS, "core", "res", f)
             if os.path.exists(fp):
-                os.remove(fp)
+                remove(fp)
     for rel in sorted(files, key=lambda r: (order.index(r) if r in order else len(order), r)):
         out, overridden, vmethods, rep = convert_file(rel, rules, rules.get("global_regex", []))
         if rel in replace:
@@ -426,9 +484,9 @@ def sync_mod(mod_id):
     for keep in spec.get("clean", []):
         p = os.path.join(res, keep)
         if os.path.isdir(p):
-            shutil.rmtree(p)
+            rmtree(p)
         elif os.path.isfile(p):
-            os.remove(p)
+            remove(p)
     skip = spec.get("skip", [])
     copied = 0
     for pattern in spec["include"]:
@@ -446,15 +504,12 @@ def sync_mod(mod_id):
                     if not os.path.exists(src):
                         print("  ! %s: imported file missing (open the fork in Godot once): %s" % (rel, d))
                         continue
-                    os.makedirs(os.path.dirname(os.path.join(res, d)), exist_ok=True)
-                    shutil.copy2(src, os.path.join(res, d))
+                    copy_file(src, os.path.join(res, d))
                     copied += 1
                 continue
             if ext not in text_kinds and ext not in (".png", ".wav", ".ogg", ".ttf"):
                 continue
-            dest = os.path.join(res, rel)
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.copy2(os.path.join(FORK, rel), dest)
+            copy_file(os.path.join(FORK, rel), os.path.join(res, rel))
             copied += 1
     # files taken under another name: [{"from": fork path, "to": mod path}]
     for c in spec.get("copy", []):
@@ -462,9 +517,7 @@ def sync_mod(mod_id):
         if not os.path.exists(src):
             print("  ! %s: no %s in the fork" % (mod_id, c["from"]))
             continue
-        dest = os.path.join(res, c["to"])
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        shutil.copy2(src, dest)
+        copy_file(src, os.path.join(res, c["to"]))
         copied += 1
     # rewrites (class_name removal and the like), applied to the copies
     for rw in spec.get("rewrite", []):
