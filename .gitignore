@@ -1,0 +1,7 @@
+dist/
+keys/mods_private.pem
+tools/__pycache__/
+*.pyc
+keys/manager_updater.key
+keys/
+conflicts/
