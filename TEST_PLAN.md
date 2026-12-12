@@ -15,8 +15,8 @@ Area C (manager), E (packs) and the other areas add their own sections later
 - `sfmod keygen` (test keys), `index` (signature verifies), `publish` (local),
   `devprep` (launch file v2, `SirFallenModdedNext`).
 
-**Not checked:** every line of GDScript (boot.gd, sf_core.gd, v1_bridge.gd,
-the regenerated Core links).
+**Not checked:** every line of GDScript (boot.gd, sf_core.gd, the
+regenerated Core links, the mods).
 
 **How to run these:** use the next-edition manager (`public\sf-mod-manager`,
 area C: data in `%LOCALAPPDATA%\SirFallenModsNext`, saves in
@@ -25,10 +25,8 @@ area C: data in `%LOCALAPPDATA%\SirFallenModsNext`, saves in
 `SirFallenModded` (the friends-test modded save), so don't use it for these.
 After each launch, look at the manager's last-launch view or `sf_report.json`.
 
-Mods made for the old Core (all of Frogorian's today, manifest v1) keep working
-through Core's bridge (`v1_bridge.gd`) until Wave 2 moves them to the SF API.
-Expected change until then: Unlock Everything no longer unlocks the
-moving-platform reset key from the start (its own link comes in Wave 2).
+Since Wave 2 Frogorian's mods are manifest v2 and register through the SF API.
+Core has no bridge and no stub autoloads any more.
 
 ### A1. Core only (UNTESTED)
 - [ ] Play with no mods on. The game reaches the title ("Sir Modded") and a level.
@@ -76,7 +74,7 @@ Do this on an account that owns the DLCs and, if you can, one that doesn't.
 - Question for Frogorian: should the gold armour (Supporter DLC) stay in the guard?
   `GUARD_GOLD_ARMOUR` in `mods/core/res/sfmods/core/sf_core.gd`.
 
-### A6. Old mods through the bridge (UNTESTED)
+### A6. Frogorian's mods on the SF API (UNTESTED)
 One at a time, then all together.
 - [ ] **TAS:** T opens the TAS menu; the pause menu has a "TAS" button after
       Customization; record (the HUD stays on, H does nothing while the movie
@@ -87,14 +85,13 @@ One at a time, then all together.
       reset while practice is on; a run with practice on is not posted to a
       shared level's board.
 - [ ] **Uncapped FPS:** at 120 and 240 FPS movement feels as before (the
-      FRAME_RATE.md checks). Through the bridge this should work; if it doesn't,
-      note it and skip: Wave 2 moves the engine into the mod (SPEC 15.10).
+      FRAME_RATE.md checks). The sub-tick engine is in the mod now (SPEC 15.10).
 - [ ] **Level Editor:** the pause menu has "Level Editor" after TAS; it opens the
       level select; opening the editor turns TAS/practice off; "Back to Editor"
       works; editor levels play as before (springs, gravity, rooms).
 - [ ] **Unlock Everything:** everything unlocks in the modded save as before,
-      except the platform reset key (expected; Wave 2) and paid DLC (A5).
-- [ ] Report `after_startup.registrations` lists what the bridge registered
+      including the platform reset key, except paid DLC (A5).
+- [ ] Report `after_startup.registrations` lists what each mod registered
       (tas: input_provider, mode, pause_button; practice: mode, respawn_handler;
       uncapped_fps: player_tick; level_editor: pause_button).
 

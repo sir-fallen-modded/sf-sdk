@@ -157,7 +157,7 @@
         {
           "in": "func:move_state",
           "find": "func move_state(delta):\n\tapply_gravity(delta)\n",
-          "with": "func move_state(delta):\n\t# Core: split at move_and_slide() so Uncapped FPS can spread the move over\n\t# the tick (sfmods/core/subtick.gd). Back to back, the halves are this function.\n\t_move_pre(delta)\n\tif _mv_moves:\n\t\tmove_and_slide()\n\t\ttas_clear_contact_override()  # CUSTOM BUILD: engine flags are live again\n\t_move_post()\n\nfunc _move_pre(delta):\n\t_le_spring_drag(delta)  # Core: see _le_spring_drag\n\tapply_gravity(delta)\n",
+          "with": "func move_state(delta):\n\t# Core: split at move_and_slide() so Uncapped FPS can spread the move over\n\t# the tick (its sub-tick engine, SPEC 3.4). Back to back, the halves are this function.\n\t_move_pre(delta)\n\tif _mv_moves:\n\t\tmove_and_slide()\n\t\ttas_clear_contact_override()  # CUSTOM BUILD: engine flags are live again\n\t_move_post()\n\nfunc _move_pre(delta):\n\t_le_spring_drag(delta)  # Core: see _le_spring_drag\n\tapply_gravity(delta)\n",
           "count": 1
         },
         {

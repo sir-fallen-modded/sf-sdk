@@ -132,11 +132,12 @@ Core's own game-script changes call the API instead of naming a mod. They are
 generated: change `tools/convert_rules.json` and run `sfmod convert`. Never edit
 `mods/core/res/sfmods/core/ext/` or the level replacements by hand.
 
-**Mods made for sf_api 1** don't register. While one is on, Core's
-`v1_bridge.gd` registers it for it (TAS, Practice, Uncapped FPS with Core's
-`subtick.gd`, the Level Editor's pause button). The three stub autoloads
-(`TASManager`, `PracticeMode`, `SFUncappedFps`) stay until Wave 2 moves the
-mods. Then the stubs, `subtick.gd` and the bridge go.
+**Mods made for sf_api 1** still load, but nothing registers them: Core has
+no bridge and no stub autoloads any more (removed in Wave 2). SFCore adds a
+report warning that such a mod registers nothing. Frogorian's mods all use the SF
+API now; the sub-tick engine lives in Uncapped FPS (`sfmods/uncapped_fps/subtick.gd`).
+Core never names a mod's autoload (`sfmod check` refuses it), so it works
+whatever mods are off.
 
 ## Always on in Core
 

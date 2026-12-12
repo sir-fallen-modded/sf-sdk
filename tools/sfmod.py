@@ -745,8 +745,6 @@ def scan_mod(mod_id, version=2):
 # check
 # ---------------------------------------------------------------------------
 
-STUB_NAMES = ("TASManager", "PracticeMode", "SFUncappedFps", "SFSubTickEngine")
-CORE_STUB_OK = ("sfmods/core/stubs/", "sfmods/core/subtick.gd", "sfmods/core/v1_bridge.gd")
 LOAD_RE = re.compile(r"\b(?:pre)?load\s*\(\s*[\"'](res://[^\"']+)[\"']")
 
 
@@ -800,10 +798,12 @@ def check_mod(mod_id, ctx):
         for lm in LOAD_RE.finditer(text):
             if lm.group(1) in ctx["ext_scripts"]:
                 problems.append("%s loads the extension script %s (only the loader may: SPEC 2.2)" % (rel, lm.group(1)))
-        if is_core and not rel.startswith(CORE_STUB_OK):
-            for n in STUB_NAMES:
-                if re.search(r"\b%s\b" % n, code):
-                    problems.append("%s names %s; Core goes through the SF API now (SPEC 3.10)" % (rel, n))
+        if is_core:
+            # Core is always on and requires nothing: naming a mod's autoload
+            # (TASManager, PracticeMode, SFUncappedFps, ...) breaks it when that mod is off.
+            for name, owner_id in other_autoloads.items():
+                if owner_id != "core" and re.search(r"\b%s\b" % re.escape(name), code):
+                    problems.append("%s names %s's autoload %s; Core goes through the SF API (SPEC 3.10)" % (rel, owner_id, name))
         if not is_core:
             for name, owner_id in other_autoloads.items():
                 if owner_id in (mod_id, "core") or owner_id in requires:

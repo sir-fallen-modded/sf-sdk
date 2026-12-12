@@ -31,8 +31,9 @@ sent". `--yes` is the answer he gave you, not a way around asking him.
 
 - Don't hand-edit `mods/core/res/sfmods/core/ext/`. It is generated: change
   `tools/convert_rules.json` and run `sfmod convert`.
-- `hand/`, `sf_core.gd`, `mods_menu.gd`, `local_boards.gd`, `stubs/`,
-  `tas_actions.gd` and `subtick.gd` (the sub-tick engine Uncapped FPS uses) are hand-written.
+- `hand/`, `sf_core.gd`, `mods_menu.gd`, `local_boards.gd`, `export_compat.gd`
+  and `tas_actions.gd` are hand-written. (No stubs, no bridge: the sub-tick
+  engine is in the Uncapped FPS mod.)
 - An overriding function must keep the game's exact signature, or GDScript
   refuses it.
 - New members referenced from *other* scripts through a class or autoload name
