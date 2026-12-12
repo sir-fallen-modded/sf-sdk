@@ -1,0 +1,109 @@
+# Contributing
+
+Thanks for helping. This file covers the SDK and is the main guide for all the
+Sir Fallen mods repos. The manager and the mod list have their own short
+guides that add to this one.
+
+By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md). Found a
+security problem or a malicious mod? Don't open an issue: see
+[SECURITY.md](SECURITY.md).
+
+## Ways to help
+
+- Make a mod or a resource pack (below).
+- Fix a bug or improve the loader, `sfmod`, the manager or Core.
+- Test in the game and report what happened.
+- Improve the docs.
+
+## Proposing a change
+
+1. For anything bigger than a small fix, open an issue first and say what you
+   want to do. It saves you work if the answer is "not like that".
+2. Fork the repo, make a branch, make your change.
+3. Run the tests (each repo's README says how) and add tests for new logic.
+4. Open a pull request. Say what it changes, why, and how you tested it. If you
+   tested in the game, say which mods were on.
+
+Repos: `https://github.com/<org>/<repo>` (TODO: the org doesn't exist yet).
+
+## Review and approval
+
+- Frogorian reviews and merges every pull request for now. Trusted reviewers may
+  join later; they are listed in each repo's `CODEOWNERS`.
+- A reviewer may ask for changes. That's normal.
+- Changes to the loader, Core's safety parts (Steam gate, paid-DLC guard, zip
+  checks), signing or the scanner get the closest look.
+- Mods get listed through a separate review: a pull request to `sf-mods-index`
+  ([SUBMITTING.md](../sf-mods-index/SUBMITTING.md)).
+
+## Commit style
+
+- One change per commit. Small commits are easier to review.
+- Subject line: short (under about 70 characters), plain English, says what
+  changed. Examples from this repo: "Loader: chains of links, launch file v2,
+  zip listing, overlap report"; "sfmod: workspace paths and write guard".
+- If the reason isn't obvious, say why in the body.
+- Mention the SPEC section if you follow or change one (`SPEC 6.1`).
+- **Don't change version numbers.** Everything stays `1.0.0` until the public
+  release. Add notes under `## 1.0.0` in `CHANGELOG.md`.
+
+## Code
+
+- `sfmod` and the tests use the Python standard library only.
+- Some logic exists twice and must match: the load order and the override.cfg
+  autoload plan are in `tools/sfmodlib.py` and in the manager
+  (`src/core/resolve.ts`, `src/core/overridecfg.ts`). Change both, and keep the
+  test vectors (SPEC 6.2) passing in both.
+- Core's links in `mods/core/res/sfmods/core/ext/` and the level replacements
+  are generated. Change `tools/convert_rules.json` and run `sfmod convert`
+  instead of editing them.
+- Plain, short comments and docs.
+
+## Testing in the game safely
+
+(AI agents working on this project are told never to start the game. That rule
+is for them, not for you.)
+
+The manager keeps modded play away from your normal game:
+- Modded play saves in its own folder: `%APPDATA%\SirFallenModdedNext` for a
+  manager you built yourself (the `next` edition), `%APPDATA%\SirFallenModded`
+  for the released one. The first modded launch copies your Steam save into it.
+- The manager backs the modded save up before every launch
+  (`%LOCALAPPDATA%\SirFallenModsNext\save_backups\`, or `SirFallenMods`).
+- Your Steam save (`%APPDATA%\SirFallen`) and the Steam game folder are only
+  read, never written.
+- Modded runs never reach Steam leaderboards or achievements: the loader blocks
+  those writes.
+
+Good habits:
+- Back up `%APPDATA%\SirFallen` yourself before you start. It costs nothing.
+- Develop with a `next` edition manager (the default build) and a local
+  `sf-level-server`. It uses its own folders and server, so it can't upset a
+  released manager.
+- Test your mod with **Add mod folder** in the manager. The folder is zipped
+  again on every launch, so you see your latest change.
+- After a launch, read the loader's report in the manager (or
+  `sf_report.json`). It lists chains, overlaps and anything refused.
+
+## Making a mod
+
+1. Make a repo `mods/<id>` next to this one (the id: lowercase letters, digits
+   and `_`, starting with a letter).
+2. Add `manifest.json` (manifest v2, SPEC section 1), your files under
+   `res/sfmods/<id>/`, `README.md`, `CHANGELOG.md` and `LICENSE`. Look at
+   `mods/unlock_everything` for a small example.
+3. Read the [mod rules](../sf-mods-index/MOD_RULES.md).
+4. Run `.\sfmod.ps1 check <id>` and fix what it says.
+5. Try it in the game with **Add mod folder** in the manager.
+6. To get it listed: [SUBMITTING.md](../sf-mods-index/SUBMITTING.md).
+
+`check` and `build` read the game's decompiled scripts (`SF_VANILLA`) to know
+which functions a game script has. They aren't in any public repo.
+TODO (Frogorian): say how outside modders get them, or make `check` work without
+them for mods that only add files and autoloads.
+
+## Licence
+
+By sending a pull request you agree that your work is shared under the repo's
+licence (MIT for the SDK, manager, index, server and Frogorian's mods; a mod repo
+may choose its own).
