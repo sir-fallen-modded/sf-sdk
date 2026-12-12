@@ -11,7 +11,8 @@ sfmod.py hands these two commands over:
 
     sfmod pack-template [--out DIR] [--only pictures,sounds,fonts] [--list-only] [--no-zip]
         The template pack: every picture, sound and font of the game (each file
-        that has a .import in the December decompile, SF_VANILLA) copied to
+        that has a .import in the December decompile, SF_VANILLA; without it
+        only --list-only works, from game_api.json) copied to
         DIR/pack/<game path>, a manifest.json stub (id my_pack), a list of the
         files and short instructions, zipped to
         _local_publish/templates/sir_fallen_template_pack.zip.
@@ -25,6 +26,7 @@ guard (inside the workspace, never into an original).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -34,6 +36,8 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sfmodlib as L  # noqa: E402
+import gameapi as G  # noqa: E402
+from gameapi import import_params, loops  # noqa: E402,F401  (the template and tests use them)
 
 # SPEC 7.2 (the same lists as boot.gd, packs.gd and the scanner's rules.json).
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
@@ -178,54 +182,21 @@ def forbidden_reason(rel):
 # the game's files (the decompile)
 # ---------------------------------------------------------------------------
 
-_GAME = {}
+_GAME = G._DECOMP   # the decompile cache (tests clear it)
+
+
+def game_info(vanilla):
+    """vanilla is the decompile's folder (a str) or a gameapi.GameInfo
+    (sfmod passes the decompile's, or game_api.json's when there is no decompile)."""
+    return vanilla if isinstance(vanilla, G.GameInfo) else G.from_decompile(vanilla)
 
 
 def game_assets(vanilla):
-    """{rel path: absolute path} for every file of an allowed type that has a
-    .import next to it in the decompile (what packs can replace). Exact case."""
-    key = os.path.abspath(vanilla)
-    if key in _GAME:
-        return _GAME[key]
-    out = {}
-    if os.path.isdir(vanilla):
-        for d, dirs, fs in os.walk(vanilla):
-            dirs[:] = sorted(x for x in dirs if not x.startswith("."))
-            names = set(fs)
-            for f in sorted(fs):
-                if ext_of(f) in PACK_EXT and (f + ".import") in names:
-                    rel = os.path.relpath(os.path.join(d, f), vanilla).replace(os.sep, "/")
-                    out[rel] = os.path.join(d, f)
-    _GAME[key] = out
-    return out
-
-
-def import_params(path):
-    """The [params] of a .import file as {key: text}."""
-    out, on = {}, False
-    try:
-        with open(path + ".import", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("["):
-                    on = line == "[params]"
-                elif on and "=" in line:
-                    k, v = line.split("=", 1)
-                    out[k.strip()] = v.strip()
-    except OSError:
-        pass
-    return out
-
-
-def loops(path):
-    """True/False if the game's sound loops (from its .import), None if unknown."""
-    p = import_params(path)
-    if "loop" in p:
-        return p["loop"] == "true"
-    if "edit/loop_mode" in p:
-        # The decompile writes AudioStreamWAV's own loop_mode (0 = no loop).
-        return p["edit/loop_mode"] not in ("0", "")
-    return None
+    """{rel path: the game's file, or None from game_api.json} for every file of
+    an allowed type that has a .import next to it in the decompile (what packs
+    can replace). Exact case."""
+    g = game_info(vanilla)
+    return {rel: g.asset_file(rel) for rel in g.asset_paths()}
 
 
 # ---------------------------------------------------------------------------
@@ -284,10 +255,11 @@ def check_pack(folder, vanilla, core_api=2):
     if not os.path.isdir(root):
         problems.append("a resource pack keeps its files in pack/ (pack/<game path>, e.g. pack/assets/art/items/spring2.png)")
         return info
-    game = game_assets(vanilla)
+    g = game_info(vanilla)
+    game = set(g.asset_paths())
     game_lower = {k.lower(): k for k in game}
     if not game:
-        warnings.append("no decompile at %s: game paths and sizes not checked" % vanilla)
+        warnings.append("no decompile at %s: game paths and sizes not checked" % g.where)
     total = 0
     for d, dirs, fs in os.walk(root, followlinks=False):
         keep = []
@@ -320,7 +292,7 @@ def check_pack(folder, vanilla, core_api=2):
                 problems.append("%s: over 100 MB" % rel)
                 continue
             info["files"].append((rel, full))
-            _check_file(rel, full, game, game_lower, problems, warnings)
+            _check_file(rel, full, g, game, game_lower, problems, warnings)
     if len(info["files"]) > MAX_FILES:
         problems.append("more than %d files" % MAX_FILES)
     if total > MAX_TOTAL:
@@ -339,7 +311,7 @@ def _is_junction(p):
         return False
 
 
-def _check_file(rel, full, game, game_lower, problems, warnings):
+def _check_file(rel, full, g, game, game_lower, problems, warnings):
     data = _read(full)
     kind = kind_of(rel)
     e = ext_of(rel)
@@ -371,12 +343,13 @@ def _check_file(rel, full, game, game_lower, problems, warnings):
         else:
             warnings.append("%s: not a game file; the game will skip it" % rel)
         return
-    gdata = _read(game[rel])
-    if gdata == data:
+    ga = g.asset(rel)
+    if ga["sha256"] == hashlib.sha256(data).hexdigest():
         warnings.append("%s: the same as the game's own file; delete it from the pack" % rel)
         return
     if kind == "pictures":
-        a, b = image_size(data), image_size(gdata)
+        a, b = image_size(data), ga.get("size")
+        b = tuple(b) if b else None
         if a and b and a != b:
             warnings.append("%s: %dx%d, the game's picture is %dx%d (it may look cut off or stretched)" % (rel, a[0], a[1], b[0], b[1]))
 
@@ -455,7 +428,7 @@ def cmd_pack(args):
         if not os.path.isfile(os.path.join(folder, "manifest.json")):
             S.die("no pack %s (mods/%s/manifest.json)" % (mid, mid))
         try:
-            out, info = build_pack(folder, S.VANILLA, S.DIST, S.built_date(mid), S.guard_write,
+            out, info = build_pack(folder, S.game(), S.DIST, S.built_date(mid), S.guard_write,
                                    core_api=S.core_api(), extra_check=lambda i: S.scan_mod(i, 2))
         except PackError as e:
             print("%-18s problems:" % mid)
@@ -527,7 +500,7 @@ def template_list(vanilla, only):
     return out
 
 
-def template_files_text(items, copied):
+def template_files_text(items, copied, g=None):
     lines = [
         "Files a resource pack can replace (%d). Your file must have exactly the same" % len(items),
         "path, name and file type. Pictures should keep the size given here.",
@@ -535,11 +508,12 @@ def template_files_text(items, copied):
         "",
     ]
     for rel, kind, path in items:
+        info = g.asset(rel) if (g is not None and not path) else None
         if kind == "pictures":
-            s = image_size(_read(path))
+            s = image_size(_read(path)) if path else (tuple(info["size"]) if info and info.get("size") else None)
             note = "picture %dx%d" % s if s else "picture"
         elif kind == "sounds":
-            lp = loops(path)
+            lp = loops(path) if path else (info or {}).get("loops")
             note = "sound (%s)%s" % (ext_of(rel)[1:].upper(), {True: ", loops", False: "", None: ""}[lp])
         else:
             note = "font (%s)" % ext_of(rel)[1:].upper()
@@ -553,6 +527,8 @@ def write_template(vanilla, out_dir, zip_path, only=("pictures", "sounds", "font
     items = template_list(vanilla, only)
     if not items:
         raise PackError("no pictures, sounds or fonts with a .import found in %s" % vanilla)
+    if not list_only and any(path is None for _r, _k, path in items):
+        raise PackError("copying the game's files needs the decompile; without it, use --list-only")
     marker = os.path.join(out_dir, "TEMPLATE_FILES.txt")
     if os.path.isdir(out_dir) and os.listdir(out_dir):
         if not os.path.isfile(marker):
@@ -574,7 +550,7 @@ def write_template(vanilla, out_dir, zip_path, only=("pictures", "sounds", "font
     texts = {
         "manifest.json": json.dumps(TEMPLATE_MANIFEST, indent=2) + "\n",
         "HOW_TO_MAKE_A_PACK.txt": HOW_TO,
-        "TEMPLATE_FILES.txt": template_files_text(items, not list_only),
+        "TEMPLATE_FILES.txt": template_files_text(items, not list_only, game_info(vanilla)),
     }
     for name, text in texts.items():
         with open(guard(os.path.join(out_dir, name)), "w", encoding="utf-8", newline="\n") as f:
@@ -601,7 +577,7 @@ def cmd_template(args):
             S.die("--only takes %s" % ", ".join(KINDS))
     zip_path = os.path.join(tdir, TEMPLATE_ZIP)
     try:
-        n, total = write_template(S.VANILLA, out_dir, zip_path, only, "--list-only" in args, S.guard_write,
+        n, total = write_template(S.game(), out_dir, zip_path, only, "--list-only" in args, S.guard_write,
                                   make_zip="--no-zip" not in args)
     except PackError as e:
         S.die(str(e))

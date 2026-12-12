@@ -97,10 +97,12 @@ Good habits:
 5. Try it in the game with **Add mod folder** in the manager.
 6. To get it listed: [SUBMITTING.md](../sf-mods-index/SUBMITTING.md).
 
-`check` and `build` read the game's decompiled scripts (`SF_VANILLA`) to know
-which functions a game script has. They aren't in any public repo.
-TODO (Frogorian): say how outside modders get them, or make `check` work without
-them for mods that only add files and autoloads.
+`check`, `build` and `pack` need to know the game's files and each game
+script's functions. You don't need the game's code for that: they read
+`game_api/game_api.json` in this repo (paths, signatures and pack file lists,
+no code). It also tells you the exact signature to copy when your link
+overrides a game function. If it looks out of date after a game update, open
+an issue.
 
 ## Licence
 

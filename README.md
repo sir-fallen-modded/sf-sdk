@@ -23,6 +23,8 @@ loader/sfboot/boot.gd     the loader: checks and mounts zips, Steam gate, chains
 loader/sfboot/packs.gd    resource packs (in progress)
 tools/sfmod.py            the tool (+ sfmodlib.py: manifest, load order, overlap report)
 tools/gdsplit.py          splits a GDScript file into its members
+tools/gameapi.py          what sfmod knows about the game: the decompile or game_api.json
+game_api/game_api.json    the game's file list, script signatures and pack files (no code)
 tools/convert_rules.json  which game scripts Core extends, plus hand edits
 tools/resolved/           hand merges for `sfmod convert`
 tools/gen_unlocks.py      regenerates Unlock Everything's list
@@ -48,10 +50,28 @@ It expects this layout:
   mods/<id>/         one repo per mod (or SF_MODS)
 ```
 
-Some commands also read the game's own scripts, decompiled, from outside the
-workspace: `SF_VANILLA` (the game as it is on Steam now), plus `SF_BASE` and
-`SF_FORK` for `convert` and `sync`. Those folders are only ever read. See SPEC
-section 13.1 for every path.
+`check`, `build` and `pack` need to know the game's files: which paths are the
+game's, each script's functions and parent, and which pictures, sounds and
+fonts a pack may replace. They read that from `game_api/game_api.json`, which
+is in this repo. You don't need the game's code.
+
+Frogorian also has the decompiled game (`SF_VANILLA`, outside the workspace). When
+it is there, sfmod reads it instead; the answers are the same (a unit test
+checks every mod both ways). `SF_GAME=api` or `SF_GAME=decompile` picks one.
+`convert` and `sync` need the decompile plus `SF_BASE` and `SF_FORK`. Those
+folders are only ever read. See SPEC section 13.1 for every path.
+
+### game_api.json
+
+`.\sfmod.ps1 game-api` writes it from the decompile. It holds, per game
+script: its `res://` path, `extends`, `class_name`, autoload name, every
+function's signature (name, parameters with types and defaults, return type,
+static), signals and variable names. Then the pictures, sounds and fonts a
+pack may replace (checksum, byte size, picture size, whether a sound loops),
+and the list of every game file path. No function bodies, no code.
+
+After a game update: decompile again, run `game-api`, commit the new file.
+`game-api --check` says whether the committed file matches the decompile.
 
 ## Commands
 
@@ -69,6 +89,7 @@ section 13.1 for every path.
 .\sfmod.ps1 devreport              # print the loader's last report
 .\sfmod.ps1 status                 # what's built, what's in the local index
 .\sfmod.ps1 vendor-scanner         # copy sf-mods-index\scanner into tools\sfscan
+.\sfmod.ps1 game-api [--check]     # Frogorian only: game_api\game_api.json from the decompile
 .\sfmod.ps1 convert                # Frogorian only: fork scripts -> Core's links
 .\sfmod.ps1 sync [mod]             # Frogorian only: fork files -> his mods (sync.json)
 ```

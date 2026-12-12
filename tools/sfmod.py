@@ -15,15 +15,16 @@ python3 in WSL from sf-sdk: python3 tools/sfmod.py <command>.
     index                sign dist/ into _local_publish/mods/index-v2.json (+ v1 index.json), test key
     publish              copy the blobs next to the index in _local_publish/mods (local; no network)
     publish-manager      the built manager's update into _local_publish/manager (local)
-    vendor-scanner       copy sf-mods-index/scanner into tools/sfscan (Wave 3)
+    vendor-scanner       copy sf-mods-index/scanner into tools/sfscan (with its source hash)
+    game-api             write game_api/game_api.json from the decompile (no code in it)
     devprep [mods]       dist/devplay/: override.cfg, sf_launch.json, sfboot/, mod zips
     devreport            read dist/devplay/sf_report.json
     status               what's built, what's in the local index
 
 publish and publish-manager only reach the Pi with --target pi AND SF_ALLOW_PI=1.
 Paths: SF_WORKSPACE, SF_MODS, SF_BASE, SF_VANILLA, SF_FORK, SF_MANAGER,
-SF_PUBLISH_DIR, SF_INDEX_REPO, SF_EDITION (next|live). Nothing here starts
-Godot or the game.
+SF_PUBLISH_DIR, SF_INDEX_REPO, SF_EDITION (next|live), SF_GAME (api|decompile).
+Nothing here starts Godot or the game.
 """
 from __future__ import annotations
 
@@ -42,6 +43,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gdsplit import split, index as gd_index, Member, extends_of  # noqa: E402
 import sfmodlib as L  # noqa: E402
+import gameapi as G  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.dirname(HERE)
@@ -57,6 +59,11 @@ CODING = os.path.dirname(WORKSPACE)
 BASE = os.environ.get("SF_BASE", os.path.join(CODING, "sir-fallen-multiplayer"))
 _CURRENT = os.path.join(CODING, "SIR FALLEN DECEMBER DECOMP")
 VANILLA = os.environ.get("SF_VANILLA", _CURRENT if os.path.isdir(_CURRENT) else BASE)
+# What check/build/pack know about the game: the decompile when it's here,
+# otherwise sf-sdk/game_api/game_api.json (made by `sfmod game-api`; outside
+# modders have only this). SF_GAME=api or SF_GAME=decompile picks one.
+GAME_API = os.path.join(SDK, "game_api", "game_api.json")
+HAVE_DECOMP = os.path.isdir(VANILLA) and ("SF_VANILLA" in os.environ or VANILLA == _CURRENT)
 FORK = os.environ.get("SF_FORK", os.path.join(CODING, "sir-fallen-level-editor"))
 MODS = os.path.abspath(os.environ.get("SF_MODS", os.path.join(WORKSPACE, "mods")))
 DIST = os.path.join(SDK, "dist")
@@ -605,79 +612,57 @@ def core_api():
     return 2
 
 
-_CLASSES = None      # res path -> class_name, for the decompile
+_GAME = []
+
+
+def game():
+    """The game's files and scripts (gameapi.GameInfo): the decompile when it's
+    here, else game_api.json. Same answers either way (tests/test_game_api.py)."""
+    if _GAME:
+        return _GAME[0]
+    want = os.environ.get("SF_GAME", "")
+    if want not in ("", "api", "decompile"):
+        die("SF_GAME is api or decompile")
+    if want == "decompile" or (want == "" and HAVE_DECOMP):
+        if not os.path.isdir(VANILLA):
+            die("SF_GAME=decompile, but there is no decompile at %s (SF_VANILLA)" % VANILLA)
+        g = G.from_decompile(VANILLA)
+    elif os.path.isfile(GAME_API):
+        g = G.from_json(GAME_API)
+    else:
+        die("no decompile and no %s: sfmod can't tell game files apart (get game_api.json from the SDK repo)" % GAME_API)
+    _GAME.append(g)
+    return g
+
+
+def use_game(g):
+    """Switch what sfmod knows about the game (tests)."""
+    _GAME[:] = [g]
 
 
 def game_classes():
-    global _CLASSES
-    if _CLASSES is None:
-        _CLASSES = {}
-        rx = re.compile(r"^class_name\s+(\w+)", re.M)
-        for d, dirs, fs in os.walk(VANILLA):
-            dirs[:] = [x for x in dirs if not x.startswith(".")]
-            for f in fs:
-                if f.endswith(".gd"):
-                    p = os.path.join(d, f)
-                    with open(p, encoding="utf-8", errors="replace") as fh:
-                        m = rx.search(fh.read())
-                    if m:
-                        _CLASSES["res://" + os.path.relpath(p, VANILLA).replace(os.sep, "/")] = m.group(1)
-    return _CLASSES
-
-
-_METHODS = {}
+    """{res path: class_name} of the game's scripts."""
+    return game().classes()
 
 
 def game_methods(target):
-    """Function names of a game script and the scripts it extends (the decompile)."""
-    if target in _METHODS:
-        return _METHODS[target]
-    _METHODS[target] = set()
-    p = os.path.join(VANILLA, target[len("res://"):])
-    if not target.startswith("res://") or not os.path.isfile(p):
-        return set()
-    text = read(p)
-    names = {m.name for m in split(text) if m.kind == "func"}
-    ext = extends_of(text)
-    parent = None
-    if ext[:1] in "\"'":
-        parent = ext.strip("\"'")
-    else:
-        by_class = {c: path for path, c in game_classes().items()}
-        parent = by_class.get(ext)
-    if parent:
-        names |= game_methods(parent)
-    _METHODS[target] = names
-    return names
+    """Function names of a game script and the scripts it extends."""
+    return game().methods(target)
 
 
 def game_parent(target):
     """The game script a game script extends (res path), or None (a native class)."""
-    p = os.path.join(VANILLA, target[len("res://"):])
-    if not target.startswith("res://") or not os.path.isfile(p):
-        return None
-    ext = extends_of(read(p))
-    if ext[:1] in "\"'":
-        return ext.strip("\"'")
-    return {c: path for path, c in game_classes().items()}.get(ext)
+    return game().parent(target)
 
 
 def game_depth(target):
-    """How many scripts a game script sits on, itself included (the decompile).
+    """How many scripts a game script sits on, itself included.
     The loader extends parents before children by it (built manifests' "depth")."""
-    d, seen, t = 0, set(), target
-    while t and t not in seen and os.path.isfile(os.path.join(VANILLA, t[len("res://"):])):
-        seen.add(t)
-        d += 1
-        t = game_parent(t)
-    return d
+    return game().depth(target)
 
 
 def vanilla_methods(target):
-    p = os.path.join(VANILLA, target[len("res://"):])
-    if not os.path.isfile(p):
-        return []
-    return sorted({m.name for m in split(read(p)) if m.kind == "func"})
+    return game().own_funcs(target)
 
 
 def link_source(mod_id, script_path):
@@ -796,7 +781,7 @@ def check_mod(mod_id, ctx):
             continue
         if _skipped(rel):
             continue
-        if not rel.startswith(".godot/") and os.path.exists(os.path.join(VANILLA, rel)) and rel not in replaced:
+        if not rel.startswith(".godot/") and game().has_file(rel) and rel not in replaced:
             problems.append("%s replaces a game file (extend it instead)" % rel)
         owner = ctx["paths"].setdefault(rel, mod_id)
         if owner != mod_id and not rel.startswith(".godot/imported/"):
@@ -833,7 +818,7 @@ def check_mod(mod_id, ctx):
             problems.append("autoload %s: %s is not in the mod" % (a.get("name"), path))
     for e in man["extensions"]:
         t = e.get("target", "")
-        if not os.path.exists(os.path.join(VANILLA, t[6:])):
+        if not (t.startswith("res://") and game().has_file(t[6:])):
             problems.append("extension target is not a game file: %s" % t)
         if e.get("replace"):
             if e["replace"][6:] not in res_set or (t[6:] + ".remap") not in res_set:
@@ -1376,6 +1361,35 @@ def cmd_vendor_scanner(_args):
 
 
 # ---------------------------------------------------------------------------
+# game-api: what check/build/pack need to know about the game, for people
+# without the decompile
+# ---------------------------------------------------------------------------
+
+def cmd_game_api(args):
+    """game-api [--check]: write game_api/game_api.json from the decompile.
+    Paths, parents, class names, autoloads, signatures, signals, variable names,
+    and the pictures/sounds/fonts a pack may replace (checksum, size). No code.
+    --check: only say whether the committed file matches the decompile."""
+    if not HAVE_DECOMP:
+        die("game-api reads the decompile, and there is none at %s (SF_VANILLA)" % VANILLA)
+    text = G.dumps(G.generate(VANILLA))
+    old = read(GAME_API) if os.path.isfile(GAME_API) else None
+    if "--check" in args:
+        if old != text:
+            die("%s is out of date: run `sfmod game-api`" % os.path.relpath(GAME_API, SDK))
+        print("game_api.json matches the decompile.")
+        return
+    if old == text:
+        print("game_api.json is already up to date.")
+        return
+    write(GAME_API, text)
+    g = G.from_json(GAME_API)
+    print("Wrote %s: %d scripts, %d files, %d pictures/sounds/fonts (%.0f KB) from %s" % (
+        os.path.relpath(GAME_API, SDK), len(g.scripts), len(g.files), len(g.assets),
+        len(text.encode("utf-8")) / 1024, os.path.basename(os.path.normpath(VANILLA))))
+
+
+# ---------------------------------------------------------------------------
 # devprep / devreport: the loader's input files without the manager
 # ---------------------------------------------------------------------------
 # Mirrors sf-mod-manager/src/core/overridecfg.ts (autoloadPlan / overrideCfg);
@@ -1518,6 +1532,7 @@ COMMANDS = {
     "keygen": cmd_keygen, "index": cmd_index, "publish": cmd_publish, "publish-manager": cmd_publish_manager,
     "status": cmd_status, "devprep": cmd_devprep, "devreport": cmd_devreport,
     "vendor-scanner": cmd_vendor_scanner, "pack": cmd_pack, "pack-template": cmd_pack_template,
+    "game-api": cmd_game_api,
 }
 
 if __name__ == "__main__":
