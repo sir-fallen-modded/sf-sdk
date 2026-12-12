@@ -60,18 +60,17 @@ If the game doesn't start at all with a pack on, look at the end of
 
 ## Already loaded (step 9)
 
-Core extends `items/spring.gd`, and that script preloads `spring2.png`. So the
-game loads the spring picture while the loader chains Core's extensions, a
-moment **before** packs run. `packs.gd` then changes the already-loaded picture
-in place (`RenderingServer.texture_replace`). The report lists `spring2.png`
-under `in_place` (and under `applied`).
+Core extends `items/spring.gd`, and that script preloads `spring2.png`. Since
+Wave 3 the loader applies packs **before** it chains Core's extensions, so the
+spring picture is already the pack's when the chain compiles `spring.gd`. The
+report lists `spring2.png` under `applied` only, not under `in_place`.
 
-- Spring right: the in-place change works.
-- Spring still the game's own, but `in_place` lists it: `texture_replace`
-  didn't work. Tell an agent. (A fix is to run packs before the extensions in
-  boot.gd; area A's call.)
-- Other pictures the same way: the font `Outfit-Bold.ttf` (preloaded by
-  `utils.gd`), the platform and spike pictures (Core extends their scripts).
+- Spring right, not in `in_place`: as planned.
+- Spring still the game's own: the cache swap didn't reach scripts' preloads.
+  Send `sf_report.json`.
+- `in_place` should only list files the game loaded before the loader ran:
+  the font `Outfit-Bold.ttf` (preloaded by `utils.gd`). If a pack replaces it,
+  check text in that font changed (`FontFile.data` set in place).
 
 ## Is the fallback needed?
 

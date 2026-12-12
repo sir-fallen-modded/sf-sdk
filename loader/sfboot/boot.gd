@@ -20,11 +20,14 @@ extends Node
 ##      uploads, lobbies) is replaced by one that only logs the call. The gate is
 ##      generated from the live script's own method list, so it fits whatever
 ##      steam.gd the Steam build ships (its pack is encrypted; we can't read it);
-##   5. chains the mods' extensions of each game script in load order, Core's at
+##   5. applies resource packs (sfboot/packs.gd). Before the chains: packs carry
+##      no code and packs.gd names no game script, so nothing in it depends on
+##      the chains, and game scripts the chains compile then preload the packs'
+##      pictures and sounds instead of the game's;
+##   6. chains the mods' extensions of each game script in load order, Core's at
 ##      the bottom, parents before children: each link compiles against the one
 ##      under it, then takes over the script's path (SPEC.md section 2), and
 ##      reports drift and how the mods overlap;
-##   6. applies resource packs (sfboot/packs.gd);
 ##   7. writes sf_report.json for the manager.
 ##
 ## It never writes a save. Anything unsafe stops the game with a message box.
@@ -146,11 +149,14 @@ func _init() -> void:
 	#    directly above the game's code and every mod's code sits above it.
 	if not _install_gate():
 		return
-	# 4. Extensions, chained.
-	if not _install_extensions():
-		return
-	# 5. Resource packs (sfboot/packs.gd). Packs carry no code.
+	# 4. Resource packs (sfboot/packs.gd). Packs carry no code, and packs.gd
+	#    names no game autoload or class, so loading it compiles no game script
+	#    (that would break the chains below). Done before the chains so game
+	#    scripts they compile preload the packs' files (SPEC_NOTES [3a] 7.4).
 	if not _apply_packs():
+		return
+	# 5. Extensions, chained.
+	if not _install_extensions():
 		return
 	_check_autoloads()
 	report["warnings"] = warnings
@@ -1030,7 +1036,7 @@ func _write_overlaps() -> void:
 	}
 
 
-# --- resource packs (SPEC 7.4; sfboot/packs.gd is area E's) --------------------
+# --- resource packs (SPEC 7.4; sfboot/packs.gd) ------------------------------------
 
 func _apply_packs() -> bool:
 	var packs := []
@@ -1040,10 +1046,24 @@ func _apply_packs() -> bool:
 	report["packs"] = {"applied": [], "skipped": [], "warnings": []}
 	if packs.is_empty():
 		return true
-	if not FileAccess.file_exists("res://sfboot/packs.gd"):
+	if not FileAccess.file_exists(PACKS_SCRIPT):
 		_fail("This mod manager is missing the resource pack loader (sfboot/packs.gd). Update the manager.")
 		return false
-	var r: Dictionary = load("res://sfboot/packs.gd").new().apply(packs, self)
+	# Fail closed: a packs.gd that doesn't compile (load() gives null) or gives
+	# no result must stop the game here, not crash _init half-way.
+	var script = load(PACKS_SCRIPT)
+	if not (script is GDScript) or not script.can_instantiate():
+		_fail("The resource pack loader (sfboot/packs.gd) is broken and can't be loaded. Reinstall or update the mod manager.")
+		return false
+	var packer = script.new()
+	if packer == null or not packer.has_method("apply"):
+		_fail("The resource pack loader (sfboot/packs.gd) is broken (no apply). Reinstall or update the mod manager.")
+		return false
+	var got = packer.apply(packs, self)
+	if not (got is Dictionary):
+		_fail("The resource pack loader (sfboot/packs.gd) gave no result. Reinstall or update the mod manager.")
+		return false
+	var r: Dictionary = got
 	report["packs"] = r
 	if not bool(r.get("ok", false)):
 		_fail("A resource pack could not be loaded:\n%s" % str(r.get("error", "?")))

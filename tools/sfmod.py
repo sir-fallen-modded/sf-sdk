@@ -1504,6 +1504,26 @@ def cmd_devreport(_args):
             print("    chain %s: %s" % (t, " -> ".join(x["mod"] for x in links)))
     for f in (r.get("overlaps") or {}).get("findings", []):
         print("    [%s] %s" % (f["severity"], f["text"]))
+    pk = r.get("packs") or {}
+    want_packs = [m["id"] for m in launch.get("mods", []) if m.get("type") == "pack"]
+    if pk or want_packs:
+        applied, inplace, skipped = pk.get("applied") or [], pk.get("in_place") or [], pk.get("skipped") or []
+        print("%-44s %s  %d applied, %d changed in place, %d skipped%s" % (
+            "Resource packs (%s)" % (", ".join(want_packs) or "none on"),
+            ok(bool(pk.get("ok", not want_packs)) and not pk.get("error")),
+            len(applied), len(inplace), len(skipped), "  (node swap fallback ON)" if pk.get("node_swap") else ""))
+        if pk.get("error"):
+            print("    " + str(pk["error"]).replace("\n", "\n    "))
+        for x in applied[:20]:
+            print("    %s  <- %s" % (x.get("path"), x.get("pack")))
+        if len(applied) > 20:
+            print("    ... and %d more" % (len(applied) - 20))
+        for x in inplace:
+            print("    in place: %s  <- %s" % (x.get("path"), x.get("pack")))
+        for x in skipped:
+            print("    skipped: %s (%s): %s" % (x.get("path"), x.get("pack"), x.get("why")))
+        for w in pk.get("warnings") or []:
+            print("    ~ " + str(w))
     a = r.get("after_startup") or {}
     print("%-44s %s" % ("Core reported after startup", ok(bool(a))))
     if a:

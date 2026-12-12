@@ -24,8 +24,9 @@ SFBoot._init (before any game script runs):
   2. list each mod zip, check its sha256, mount it, read its manifest
   3. check the mods together (API level, claims, replaced functions)
   4. Steam gate on top of the game's steam.gd
-  5. chain the mods' extensions, game script by game script
-  6. resource packs (sfboot/packs.gd)
+  5. resource packs (sfboot/packs.gd): before the chains, so game scripts
+     the chains compile preload the packs' files (packs.gd names no game script)
+  6. chain the mods' extensions, game script by game script
   → sf_report.json (the manager reads it; `sfmod devreport` prints it)
 ```
 

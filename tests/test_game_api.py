@@ -6,6 +6,7 @@ skipped without it (outside modders only have game_api.json).
 """
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -64,6 +65,32 @@ class Signatures(unittest.TestCase):
             text = f.read()
         for bit in ("\n\t", "\\n\\t", "return ", "func ", "await "):
             self.assertNotIn(bit, text)
+
+
+LOADER = os.path.join(SDK, "loader", "sfboot")
+
+
+@unittest.skipUnless(os.path.isfile(API), "no game_api.json")
+class PacksBeforeChains(unittest.TestCase):
+    """boot.gd applies packs before it chains the extensions. That is only safe
+    while packs.gd names no game autoload or class_name: naming one compiles a
+    game script (and an autoload's top link) before its chain is built."""
+
+    def test_packs_gd_names_no_game_script(self):
+        import sfmodlib as L
+        g = G.from_json(API)
+        names = {n for n, _p in g.autoloads} | set(g.classes().values())
+        with open(os.path.join(LOADER, "packs.gd"), encoding="utf-8") as f:
+            code = "\n".join(L._strip_comments_and_strings(x) for x in f.read().split("\n"))
+        used = set(re.findall(r"\b[A-Za-z_]\w*\b", code))
+        self.assertEqual(sorted(used & names), [])
+
+    def test_boot_calls_packs_before_extensions(self):
+        with open(os.path.join(LOADER, "boot.gd"), encoding="utf-8") as f:
+            text = f.read()
+        init = text[text.index("func _init() -> void:"):text.index("\nfunc ", text.index("func _init() -> void:") + 1)]
+        self.assertLess(init.index("_install_gate()"), init.index("_apply_packs()"))
+        self.assertLess(init.index("_apply_packs()"), init.index("_install_extensions()"))
 
 
 @unittest.skipUnless(os.path.isdir(DECOMP) and os.path.isfile(API), "needs the decompile and game_api.json")
