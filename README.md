@@ -27,9 +27,9 @@ tools/gameapi.py          what sfmod knows about the game: the decompile or game
 game_api/game_api.json    the game's file list, script signatures and pack files (no code)
 tools/convert_rules.json  which game scripts Core extends, plus hand edits
 tools/resolved/           hand merges for `sfmod convert`
-tools/gen_unlocks.py      regenerates Unlock Everything's list
+tools/gen_unlocks.py      regenerates Unlock Everything's list (--check: only compare)
 sfmod.ps1                 runs sfmod.py in WSL from Windows
-devplay.ps1               starts the Steam game with some mods, without the manager
+devplay.ps1               starts the Steam game with some mods, without the manager (next edition only)
 tests/                    unit tests (load order vectors, manifests, overlap report)
 dist/                     built zips (not in git)
 keys/                     signing keys (not in git)
@@ -115,9 +115,9 @@ python3 -m unittest discover -s tests
 - Resource packs (`packs.gd`, `sfpack.py`): in progress.
 - The scanner is vendored from `sf-mods-index` later; until then `check` uses
   the sibling repo's copy.
-- `devplay.ps1` still uses the friends-test modded save
-  (`%APPDATA%\SirFallenModded`). For the public version, test through the
-  manager's `next` edition instead.
+- `devplay.ps1` runs only the `next` edition (`%APPDATA%\SirFallenModdedNext`)
+  and refuses anything else, so it never touches the friends-test modded save.
+  Testing through the next-edition manager is still the main way.
 - Everything stays version `1.0.0` until the public release.
 
 ## Licence

@@ -1,14 +1,18 @@
 # Test the loader and mods in the Steam game WITHOUT the mod manager.
 #
 #   .\devplay.ps1 core                      Core only (loader + gate + Core's extensions)
-#   .\devplay.ps1 tas bhop_fix              Core + those mods (+ whatever they need)
+#   .\devplay.ps1 tas practice              Core + those mods (+ whatever they need)
 #   .\devplay.ps1 -Report                   after quitting: what the loader reported
 #
 # It builds the mods (sfmod build), assembles dist\devplay\ the way the manager
-# would (override.cfg, sf_launch.json, sfboot\boot.gd, mods\*.zip), copies the
+# would (override.cfg, sf_launch.json, sfboot\*.gd, mods\*.zip), copies the
 # Steam game's exe + DLLs into it (the Steam folder is only read), and starts it.
-# The modded game saves in %APPDATA%\SirFallenModded; on first use that is made
-# from a copy of your Steam save. Your Steam save is never written.
+#
+# This is the public workspace: it only ever runs the NEXT edition. The modded
+# game saves in %APPDATA%\SirFallenModdedNext; on first use that is made from a
+# copy of your Steam save. It refuses to run if devprep wrote anything else, so
+# it can never seed or touch the friends-test %APPDATA%\SirFallenModded.
+# Your Steam save is never written.
 
 param([switch]$Report, [switch]$NoBuild, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Mods)
 
@@ -16,6 +20,7 @@ $ErrorActionPreference = 'Stop'
 $sdk = $PSScriptRoot
 $dev = Join-Path $sdk 'dist\devplay'
 $appId = '2880990'
+$nextDir = 'SirFallenModdedNext'
 
 $save = Join-Path $env:APPDATA 'SirFallen'
 $hashFile = Join-Path $dev 'steam_save_hashes.json'
@@ -34,7 +39,7 @@ if ($Report) {
         if ($changed.Count -eq 0) { Write-Host ('{0,-44} PASS  {1} files identical' -f 'Steam save untouched', $before.Count) }
         else { Write-Host ('{0,-44} FAIL  {1}' -f 'Steam save untouched', ($changed -join ', ')) -ForegroundColor Red }
     }
-    Write-Host "Game log: $env:APPDATA\SirFallenModded\logs\godot.log"
+    Write-Host "Game log: $env:APPDATA\$nextDir\logs\godot.log"
     exit
 }
 
@@ -47,6 +52,13 @@ if (-not $NoBuild) {
 }
 & (Join-Path $sdk 'sfmod.ps1') devprep @Mods
 if ($LASTEXITCODE -ne 0) { throw 'sfmod devprep failed' }
+
+# Next edition only: never the live SirFallenModded from this workspace.
+$launch = Get-Content (Join-Path $dev 'sf_launch.json') -Raw | ConvertFrom-Json
+$cfg = Get-Content (Join-Path $dev 'override.cfg') -Raw
+if ([string]$launch.user_dir -ne $nextDir -or -not $cfg.Contains("custom_user_dir_name=""$nextDir""")) {
+    throw "devplay only runs the next edition ($nextDir), but dist\devplay says '$($launch.user_dir)'. Run devprep without SF_EDITION=live. Stopping: this workspace never uses %APPDATA%\SirFallenModded."
+}
 
 # The Steam install (read only)
 $steamPath = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamPath -replace '/', '\'
@@ -65,7 +77,7 @@ Get-ChildItem $game -File | Where-Object { $_.Extension -in '.exe', '.dll' } | F
 }
 
 # The modded save: made once from a copy of the Steam save.
-$modSave = Join-Path $env:APPDATA 'SirFallenModded'
+$modSave = Join-Path $env:APPDATA $nextDir
 $hasAccount = (Test-Path $modSave) -and (Get-ChildItem $modSave -Directory | Where-Object { $_.Name -match '^\d+$' })
 if (-not $hasAccount -and (Test-Path $save)) {
     New-Item -ItemType Directory -Force $modSave | Out-Null

@@ -88,7 +88,7 @@ SSH_OPTS = ["-o", "BatchMode=yes", "-o", "HostKeyAlias=10.0.0.17"]
 PI_MODS_DIR = "sirfallen-levels/mods"
 PI_MANAGER_DIR = "sirfallen-levels/manager"
 # The level server's public address, as the manager and the level editor use it
-# (sf-mod-manager/src/core/server.ts, le_online.gd SERVER).
+# (sf-mod-manager/src/core/edition.ts LIVE_SERVER, le_online.gd SERVER).
 PUBLIC_SERVER = "https://computa.taildbdf60.ts.net:8443"
 
 
