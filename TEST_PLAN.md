@@ -1,460 +1,470 @@
-# Test plan: Sir Fallen mod loader, mods and manager
+# Test plan: Sir Fallen public version (merged, Wave 3, 2026-12-12)
 
-## Public version, Wave 1: loader + Core (area A, 2026-12-11) — ALL UNTESTED
+**Everything here is UNTESTED in the game.** Agents never start the game or
+Godot. Frogorian runs every step.
 
-Nothing below has run in the game. The agent never starts the game or Godot.
-Area C (manager), E (packs) and the other areas add their own sections later
-(`TEST_PLAN_<area>.md`, merged in Wave 3).
+This is the one plan. It merges:
+`sf-sdk/TEST_PLAN.md` (Wave 1, loader + Core), `sf-sdk/TEST_PLAN_packs.md`,
+`sf-mod-manager/TEST_PLAN_manager.md` and `mods/<id>/TEST_PLAN_<id>.md` for
+core, tas, practice, uncapped_fps, unlock_everything and level_editor. Those
+files stay, with a line at the top pointing here. The friends-test stages that
+used to be at the end of this file are in `..\sir-fallen-sdk\TEST_PLAN.md`
+(and in this file's git history).
 
-**Already checked without the game** (WSL, from `sf-sdk`):
-- `python3 -m unittest discover -s tests`: 45 tests OK (the SPEC 6.2 load-order
-  vectors, override.cfg plan, manifest v1/v2 rules, overlap report).
-- `sfmod check`: all six mods ok together (v1 mods give warnings only);
-  load order `core, unlock_everything, uncapped_fps, practice, level_editor, tas`.
-- `sfmod build all`: all six build; the same commit gives the same sha256.
-- `sfmod keygen` (test keys), `index` (signature verifies), `publish` (local),
-  `devprep` (launch file v2, `SirFallenModdedNext`).
+**Order:** setup first, then the riskiest things first. In Part 1, stop at the
+first step that fails and send what it asks for. The rest of the plan builds
+on it.
 
-**Not checked:** every line of GDScript (boot.gd, sf_core.gd, the
-regenerated Core links, the mods).
+## What to send when a step fails
 
-**How to run these:** use the next-edition manager (`public\sf-mod-manager`,
-area C: data in `%LOCALAPPDATA%\SirFallenModsNext`, saves in
-`%APPDATA%\SirFallenModdedNext`), after `npm run sync-sdk` takes
-`sf-sdk\dist\core-1.0.0.zip` and `loader\sfboot\*.gd`. `devplay.ps1` still seeds
-`SirFallenModded` (the friends-test modded save), so don't use it for these.
-After each launch, look at the manager's last-launch view or `sf_report.json`.
+Unless a step says otherwise, send:
+1. `sf_report.json` from `%LOCALAPPDATA%\SirFallenModsNext\runtime\<build>\`;
+2. `%APPDATA%\SirFallenModdedNext\logs\godot.log`;
+3. which mods and packs were on (or a screenshot of the Mods page);
+4. what you saw, in a sentence or two (a screenshot or short video helps).
 
-Since Wave 2 Frogorian's mods are manifest v2 and register through the SF API.
-Core has no bridge and no stub autoloads any more.
+Step ids (like **1.2**) make it easy to say which step.
 
-### A1. Core only (UNTESTED)
-- [ ] Play with no mods on. The game reaches the title ("Sir Modded") and a level.
-- [ ] Report: `format` 2, `boot` "ok", `edition` "next", `user_dir` ends in
-      `SirFallenModdedNext`, `api` 2, `gate_took_over_path` true,
-      `extension_failures` empty.
-- [ ] `chains`: one link (`core`) on each extended game script.
-- [ ] `overlaps.findings`: none with severity warn or error.
-- [ ] `warnings` has no "depth hint" line (Core built by `sfmod build`).
-- [ ] `after_startup.global_steam_uses_gate` true, Steam connected.
-- Fails? Send `sf_report.json` and `%APPDATA%\SirFallenModdedNext\logs\godot.log`.
+## Checked without the game (2026-12-12, WSL, from `sf-sdk`)
 
-### A2. Save folder comes from the launch file (SPEC 15.8) (UNTESTED)
-- [ ] After A1: the game saved only into `%APPDATA%\SirFallenModdedNext`. The
-      modified times in `%APPDATA%\SirFallen` and `%APPDATA%\SirFallenModded`
-      didn't change.
-- [ ] A friends-test (format 1) launch still works: the old manager's Play with
-      this loader saves in `SirFallenModded` (only if Frogorian wants to try the new
-      boot.gd there; otherwise skip).
-- [ ] Edit `runtime\<build>\sf_launch.json`: `"user_dir": "SirFallen"`, start the
-      exe from the runtime folder by hand. The loader stops at once with "isn't
-      a modded one". Nothing in any save folder changed.
+- `python3 -m unittest discover -s tests`: 92 tests OK.
+- `sfmod check`: all 7 mods ok together; load order
+  `core, level_editor, practice, tas, uncapped_fps, unlock_everything`.
+- `sfmod build all`: all 7 build. The zips are byte for byte the same whether
+  sfmod reads the decompile or `game_api.json` (what outside modders have).
+- Not checked: any GDScript (loader, Core, mods), the manager's window, the
+  game.
 
-### A3. Zips are listed before mounting (SPEC 15.11) (UNTESTED)
-- [ ] Every normal launch passes (A1 is enough).
-- [ ] Copy `sf-sdk\tests\fixtures\chain_test` somewhere, add an empty file
-      `res\sfmods\chain_test\x.dll`, and add the folder with "Add mod folder".
-      Play: the loader stops with "contains a native library or program (…x.dll)".
+---
 
-### A4. Bhop Fix is built into Core (UNTESTED)
-- [ ] No Bhop Fix mod on (it no longer exists). A very quick tap of jump always
-      gives a short hop, also when tapped on the frame of landing.
-- [ ] A normal held jump is full height. Jumps off walls and slopes feel as before.
-- [ ] The pause menu's Mods pages don't list Core (hidden), so nothing to see there.
+# Part 0. Setup
 
-### A5. Paid-DLC guard (SPEC 15.7) (UNTESTED)
-Do this on an account that owns the DLCs and, if you can, one that doesn't.
-- [ ] Owner of Phoenix DLC: the DLC door in the main tower opens as in the
-      normal game; Phoenix content is there.
-- [ ] Owner of the Supporter DLC: the gold armour is there.
-- [ ] Without the DLCs: turn on Unlock Everything (it unlocks `armors/gold`).
-      The gold armour is locked again, the door stays shut, and the report's
-      `warnings` says "Paid DLC this account doesn't own was locked again".
-- [ ] With the DLCs: nothing is removed, no such warning.
-- Question for Frogorian: should the gold armour (Supporter DLC) stay in the guard?
-  `GUARD_GOLD_ARMOUR` in `mods/core/res/sfmods/core/sf_core.gd`.
+### 0.1 Safety first (UNTESTED)
+- [ ] Back up `%APPDATA%\SirFallen` (your Steam save) somewhere. It costs
+      nothing.
+- [ ] Note the "Date modified" of `%APPDATA%\SirFallenModded` and
+      `%LOCALAPPDATA%\SirFallenMods` (the friends-test manager's folders).
+      Nothing in this plan may change them (checked in 1.7).
+- [ ] Close the friends-test manager.
 
-### A6. Frogorian's mods on the SF API (UNTESTED)
-One at a time, then all together.
-- [ ] **TAS:** T opens the TAS menu; the pause menu has a "TAS" button after
-      Customization; record (the HUD stays on, H does nothing while the movie
-      picker is open), save, play back (Esc doesn't pause during playback), Shift+O
-      restarts at the spawn. Replay an old movie: it plays the same as before.
-- [ ] **Practice:** ` toggles practice mode (not the game's console); C places a
-      checkpoint, dying respawns there with the saved speeds; Ctrl+R doesn't
-      reset while practice is on; a run with practice on is not posted to a
-      shared level's board.
-- [ ] **Uncapped FPS:** at 120 and 240 FPS movement feels as before (the
-      FRAME_RATE.md checks). The sub-tick engine is in the mod now (SPEC 15.10).
-- [ ] **Level Editor:** the pause menu has "Level Editor" after TAS; it opens the
-      level select; opening the editor turns TAS/practice off; "Back to Editor"
-      works; editor levels play as before (springs, gravity, rooms).
-- [ ] **Unlock Everything:** everything unlocks in the modded save as before,
-      including the platform reset key, except paid DLC (A5).
-- [ ] Report `after_startup.registrations` lists what each mod registered
-      (tas: input_provider, mode, pause_button; practice: mode, respawn_handler;
-      uncapped_fps: player_tick; level_editor: pause_button).
+### 0.2 Build the mods and the local mod list (UNTESTED)
+In WSL, from `public/sf-sdk`:
+```bash
+python3 tools/sfmod.py keygen        # only the first time: TEST keys in sf-sdk/keys
+python3 tools/sfmod.py check
+python3 tools/sfmod.py build all     # also builds the Example Pack
+python3 tools/sfmod.py index         # signs dist/ into ../_local_publish/mods (test key)
+python3 tools/sfmod.py publish       # copies the zips next to it (local, no network)
+python3 tests/fixtures/packs/make_test_packs.py   # test packs into dist/test_packs/
+```
+- Pass: `check` says every mod `ok`; `index` prints `seq N` and the six mods;
+  `publish` says "Published locally".
+- Fails? Send the whole output.
 
-### A7. Load order (SPEC 15.6) (UNTESTED)
-- [ ] All mods on: a normal session (title, a few levels, pause menu, settings).
-- [ ] Report `mods` order: core, unlock_everything, uncapped_fps, practice,
-      level_editor, tas (it used to be by id). Nothing behaves differently.
+### 0.3 Run the local server (a copy of the Pi's) (UNTESTED)
+In WSL, from `public/sf-level-server`, in its own window (leave it running):
+```bash
+LEVELS_MODS=../_local_publish/mods LEVELS_MANAGER=../_local_publish/manager \
+LEVELS_DATA=../_local_publish/server_data python3 server.py
+```
+- Pass: `http://127.0.0.1:8790/api/health` in a browser says `ok`.
+- It never talks to the Pi. No game key is needed.
+- Fails? Send the server window's output.
 
-### A8. Two links on one game script (SPEC 15.1) (UNTESTED)
-- [ ] "Add mod folder": `sf-sdk\tests\fixtures\chain_test`. Play a level with a
-      moving platform.
+### 0.4 Build and start the Next manager (UNTESTED)
+In PowerShell, from `public\sf-mod-manager`:
+```powershell
+npm install
+npm run set-keys      # copies the TEST mod-list key (sf-sdk\keys\mods_public.pem)
+npm run sync-sdk      # takes sf-sdk\loader\sfboot\*.gd and dist\core-1.0.0.zip
+npm run tauri dev
+```
+Run `npm run sync-sdk` again after every `sfmod build core` or loader change.
+- [ ] The window title says **Sir Fallen Mod Manager (Next)**.
+- [ ] Settings > Modded save shows `...\SirFallenModdedNext`.
+- [ ] Mods lists Unlock Everything, Practice, Level Editor, TAS, Uncapped FPS
+      and the Example Pack from the local server. Core isn't listed (it's
+      built in). No "no mod-index key" banner.
+- Wrong title or folder? Stop. Send a screenshot; don't press Play.
+- Empty list? Send the server window's output and a screenshot.
+
+### 0.5 Test fixtures (UNTESTED)
+These are only ever added with **Add mod folder**. Turn each on only when a
+step names it.
+- `sf-sdk\tests\fixtures\chain_test`: a second link on `moving_platform.gd`.
+- `sf-sdk\tests\fixtures\chain_test_stats`: a second link on the `Stats`
+  autoload.
+- `sf-sdk\dist\test_packs\pt_*`: test resource packs (0.2 made them).
+- The first time you add a folder, the manager warns that local mods aren't
+  reviewed. Add it.
+
+---
+
+# Part 1. Highest risk first
+
+### 1.1 First launch: Core only (UNTESTED)
+Everything else needs this. All mods and packs off.
+- [ ] Play. The warning about achievements and leaderboards shows first. The
+      game reaches the title ("Sir Modded") and a level.
+- [ ] The save went to `%APPDATA%\SirFallenModdedNext` (it now has an account
+      folder; the first launch copied your Steam save into it). If anything
+      new appeared in `%APPDATA%\SirFallenModded` or `%APPDATA%\SirFallen`,
+      **stop and send it** (full check in 1.7).
+- [ ] `sf_report.json`: `boot` "ok", `format` 2, `edition` "next",
+      `user_dir` ends in `SirFallenModdedNext`, `gate_took_over_path` true,
+      `extension_failures` empty, `chains` has one link (`core`) on each
+      script, no `overlaps.findings` of severity warn or error, no
+      "depth hint" warning.
+- [ ] `after_startup.global_steam_uses_gate` true; Steam connected.
+- [ ] `planned_autoloads` has no `TASManager`, `PracticeMode` or
+      `SFUncappedFps`; `godot.log` has no script errors naming them or
+      `SFSubTickEngine`.
+- [ ] Moving platforms, flying books and the once-a-second run save work at
+      60 FPS.
+- [ ] Finish a challenge level with a leaderboard: the board still shows Steam
+      times, and your time does **not** go to Steam.
+- Game doesn't start, or a message box? Send the box's text plus the usual.
+
+### 1.2 Two links on one game script (SPEC 15.1) (UNTESTED)
+The whole design rests on this.
+
+**a) Core + Unlock Everything** (use a fresh `SirFallenModdedNext` save, or
+one with no reunions yet: rename the folder first, the manager makes a new copy).
+- [ ] Turn on Unlock Everything only. Play.
+- [ ] `sf_report.json` `chains`: `res://items/moving_platform.gd` and
+      `res://items/moving_slope_platform.gd` each list `core` then
+      `unlock_everything`. `extension_failures` empty.
+- [ ] `overlaps.findings`: two `shared` infos (both change `_ready`), nothing
+      worse.
+- [ ] In a level with moving platforms, the platform reset key works with no
+      reunion found yet (Unlock Everything's link).
+- [ ] Core's part still works: in a level editor level, a moving platform
+      placed upside down or sideways behaves as before (Core's link).
+- [ ] Turn the mod off (same save, no reunions): the reset key does nothing.
+
+**b) chain_test** (Unlock Everything off).
+- [ ] Add mod folder `chain_test`, turn it on, play a level with a moving platform.
 - [ ] `godot.log` has `[chain_test] moving_platform._ready ran on top of Core's`.
-- [ ] The platform reset key works at once (chain_test's change), and editor
-      levels' moving platforms still sit and move as before (Core's change).
-- [ ] Report: `chains["res://items/moving_platform.gd"]` is core, chain_test;
-      `overlaps.findings` has the info line "Sir Fallen Core and Chain Test both
-      change moving_platform._ready; both changes run."
-- [ ] The report warns "no depth hint" (the manager zipped a folder): fine.
-- Fails with "was compiled before the link under it" or the platform acts like
-  the plain game? Then chaining needs the fallback (DESIGN.md). Send the report.
+- [ ] The reset key works at once; editor levels' moving platforms behave as before.
+- [ ] Report: chain `core, chain_test`; info "Sir Fallen Core and Chain Test
+      both change moving_platform._ready; both changes run."; a "no depth hint"
+      warning (the manager zipped a folder) is fine.
 
-### A9. Two links on an autoload: Stats (SPEC 15.2) (UNTESTED)
-- [ ] "Add mod folder": `sf-sdk\tests\fixtures\chain_test_stats`. Play.
+**c) Three links:** chain_test and Unlock Everything both on.
+- [ ] The chain is `core, chain_test, unlock_everything`; both log/reset
+      checks above still pass.
+
+- Fails with "was compiled before the link under it", or platforms act like
+  the plain game? Chaining needs the fallback (DESIGN.md). Send the usual.
+
+### 1.3 Two links on an autoload: Stats (SPEC 15.2) (UNTESTED)
+- [ ] Add mod folder `chain_test_stats`, turn it on (chain_test off). Play.
 - [ ] `godot.log` has `[chain_test_stats] on top of Core's Stats link (dev_mode = false)`.
-- [ ] Practice's dev mode (Stats.dev_mode) still works with Practice on.
-- [ ] Report: `chains["res://singletons/stats.gd"]` is core, chain_test_stats;
-      the Stats autoload in `autoloads` points at chain_test_stats's file.
-- Known risk: the game's `steam.gd` says `var stats = Stats`, and the gate loads
-  steam.gd before the chains. If that compiles the Stats top link too early, the
-  loader stops with "…was compiled before the link under it" for
-  chain_test_stats. Send the report: then mods can't add links to Stats (and
-  maybe other autoloads) until the loader finds another way.
+- [ ] Report: `chains["res://singletons/stats.gd"]` is `core, chain_test_stats`;
+      the `Stats` autoload in `autoloads` points at chain_test_stats's file.
+- [ ] With Practice also on: practice's dev mode (`Stats.dev_mode`) still works.
+- Known risk: the game's `steam.gd` says `var stats = Stats`, and the gate
+  loads steam.gd before the chains. If that compiles the Stats top link too
+  early, the loader stops with "...was compiled before the link under it".
+  Send the usual: mods then can't add links to Stats until the loader finds
+  another way.
 
-### A10. Refusals (UNTESTED; optional)
-Each should stop the game with a clear message before anything loads:
-- [ ] a mod whose manifest has `"sf_api": 3` ("needs a newer Sir Fallen Core");
-- [ ] two mods with `"claims": ["player_tick"]` ("both claim");
-- [ ] a mod with `"replaces": ["jump_check"]` on `res://player/player.gd`
-      ("Sir Fallen Core protects").
-(The manager should block Play for these first; this checks the loader too.)
+### 1.4 Uncapped FPS: the sub-tick engine through the tick hook (SPEC 15.4) (UNTESTED)
+The engine moved from Core into the mod; the physics code is the same.
+- [ ] Turn on Uncapped FPS only. Play. Report: `claims.player_tick` is
+      `uncapped_fps`; `registrations.uncapped_fps` has `player_tick`;
+      `after_startup.tick_owner` is `uncapped_fps`; no warning about
+      "without claiming".
+- [ ] Settings > Display has **Frame Rate** and **Show FPS** at the bottom.
+      Keyboard and controller reach them; Back works.
+- [ ] Frame Rate 60: exactly the shipped game.
+- [ ] At **120**, **240** and **480**, compare with the friends-test Uncapped
+      FPS (the `FRAME_RATE.md` checks):
+  - [ ] full jump, short hop (quick tap), double jump next to a known edge;
+  - [ ] coyote, slope jump, the fast down-slope jump, the 1-tick steep-slope jump;
+  - [ ] bhop chain top speed; the spike-edge no-direction bhop; jump buffer
+        with the double jump used;
+  - [ ] wall slide, wall jump, detach (you stay on the wall);
+  - [ ] moving platforms (ride, jump off with their speed), springs, stomps,
+        ice, sand, spikes and orbs at the edge of their reach, death, respawn;
+  - [ ] head bumps: you drop at once, no floating; head jump into foot jump.
+- [ ] Show FPS on: "N fps" top right under the timer (at the top with the timer
+      off); about the rate picked; H hides it.
+- [ ] Held at 60: the opening cutscene at normal speed; Sir Downwell and the
+      April Fools levels normal; flying books spin at normal speed.
+- [ ] Change Frame Rate mid-level (240, 60, 480): no jump or teleport.
+- [ ] Quit and Play again: both settings kept.
+- [ ] Turn the mod off: the game runs at 60, `after_startup.tick_owner` empty.
+- Feels different from the friends test? Say which check, at which rate, and
+  send a short video if you can, plus the usual.
 
----
+### 1.5 TAS: movies replay frame-exact (SPEC 15.5) (UNTESTED)
+Movies live in `%APPDATA%\SirFallenModdedNext\tas`. First copy one movie
+folder from `%APPDATA%\SirFallenModded\tas\` into it by hand (copying out of
+the friends-test folder only reads it).
+- [ ] Turn on TAS only. Play. Report: `registrations.tas` has
+      `input_provider`, `mode`, `pause_button`; no warning about hooks the
+      manifest doesn't list.
+- [ ] Pause menu: "TAS" after Customization, then "Mods". It closes the pause
+      menu and opens the movie picker. T opens the same picker.
+- [ ] **Old movie:** pick it. The level restarts at frame 0. O plays it back
+      exactly as in the friends test: same route, same finish frame and time.
+- [ ] During playback, Esc and the reset keys do nothing. Moving platforms
+      reset on the same frame as before when the movie presses the reset key.
+- [ ] **New movie:** frame-step (K, period), record (R) a short run with
+      jumps, a wall jump, a pause and a platform reset; R to stop. While
+      recording, H does nothing (the HUD stays on).
+- [ ] Shift+O, then O: playback matches the recording frame for frame.
+- [ ] Save states: Shift+1, then 1.
+- Doesn't match? Send the movie folder too, and the frame where it drifts.
 
-# Friends-test stages (before the public version)
+### 1.6 Paid-DLC guard (SPEC 15.7) (UNTESTED)
+On an account that owns the DLCs and, if you can, one that doesn't.
+- [ ] With the DLCs: the Phoenix DLC door opens as normal, Phoenix content is
+      there, the gold armour (Supporter DLC) is there. No "locked again"
+      warning.
+- [ ] Without them: turn on Unlock Everything. The DLC door stays shut,
+      Phoenix stays locked, the gold armour is locked again, and the report's
+      `warnings` says "Paid DLC this account doesn't own was locked again".
+- Question for Frogorian: should the gold armour stay in the guard?
+  (`GUARD_GOLD_ARMOUR` in `mods/core/res/sfmods/core/sf_core.gd`.)
+- Fails? Say which account, which DLCs it owns, and send the usual.
 
+### 1.7 The save folder comes from the launch file (SPEC 15.8) (UNTESTED)
+- [ ] After the steps above: the game saved only into
+      `%APPDATA%\SirFallenModdedNext`. The "Date modified" of
+      `%APPDATA%\SirFallen`, `%APPDATA%\SirFallenModded` and
+      `%LOCALAPPDATA%\SirFallenMods` are as you noted in 0.1.
+- [ ] `runtime\<build>\sf_launch.json` has `format: 2`, `edition: "next"`,
+      `user_dir: "SirFallenModdedNext"`, `server: "http://127.0.0.1:8790"`,
+      and each mod's `type` and `source`.
+- [ ] Edit that `sf_launch.json`: `"user_dir": "SirFallen"`. Start
+      `runtime\<build>\sir_fallen.exe` by hand (not with Play). The loader stops
+      at once with a message about the save folder. Nothing in any save folder
+      changed. (Play again from the manager afterwards: it rewrites the file.)
+- Anything wrote to the wrong folder? Stop playing modded. Send the folder
+  names and times plus the usual.
 
-Everything was built without running the game; nothing game-side has been
-tested yet. Work up the stages in order. Each one only adds a little to the last,
-so when something breaks, you know where. At each stage:
+### 1.8 Resource packs (SPEC 15.3, 7.7) (UNTESTED)
+Packs are applied **before** the loader chains the extensions (changed in
+Wave 3). The report's `packs` part has `applied`, `in_place` (files the game
+had already loaded and that were changed in place), `skipped` (and why),
+`warnings` and `node_swap`. Turn on only the packs a row names.
 
-- **Do** the steps, **check** the boxes, and if anything fails, **send Claude**
-  what the stage asks for (usually the report output and
-  `%APPDATA%\SirFallenModded\logs\godot.log`).
-- The Steam save (`%APPDATA%\SirFallen`) must stay untouched at every stage. The
-  test scripts check it for you.
-- Play the normal game **from Steam** between stages whenever you like: it never
-  sees any of this.
+| # | Turn on | Do | Pass if |
+|---|---|---|---|
+| a | Example Pack (from the list, or Add mod folder `mods\example_pack`) | A level with a spring and a checkpoint. | Spring teal and pink, flag purple and waving. `applied` lists `spring2.png` and `checkpoint_flag.png`; `in_place` does **not** list `spring2.png`. |
+| b | `pt_knight` | Any level, then the armour menu. | The knight has swapped colours in both. |
+| c | `pt_tiles` | A castle level. | Castle tiles have swapped colours. |
+| d | `pt_menu` | Main menu. | Background has swapped colours. |
+| e | `pt_sound` | Jump; stay on the main menu 10 s. | Jump is a short beep. Menu music is four rising notes (C E G C) and **loops back** without stopping. |
+| f | `pt_font` | Main menu. | Menu text in Comic Sans. (No `pt_font`? Copy any `.ttf` to `pt_font\pack\assets\fonts\GOODDP__.TTF`.) |
+| g | `pt_wrong_size` | A level with a spring. | Runs; spring is a big yellow square; `warnings` says `spring2.png is 32x32; the game's picture is 16x16`. |
+| h | `pt_high` and `pt_low`, `pt_high` above | A level with a checkpoint, then swap their order. | Green flag, then red after the swap. `skipped` shows the lower pack's flag: `a higher pack replaces it`. |
+| i | `pt_bad_gd` (folder, then `pt_bad_gd-1.0.0.zip` with Add mod from file) | Add it / Play. | Refused, naming `player/player.gd` (manager or loader). The game never starts with it. |
+| j | none | Turn every pack off, Play. | Looks and sounds like the normal game. |
 
-What has already been checked without the game:
-- the SDK tool: convert, sync, check and build, all mods;
-- the server's new endpoints, in a local run;
-- the manager's logic: 22 unit tests on a fake filesystem, including "never
-  writes into the Steam folder or the Steam save";
-- the manager's TypeScript typechecks, and its UI bundles.
-
-Not checked:
-- **the game side:** none of the GDScript has been run;
-- **the manager's Rust:** no Rust compiler here;
-- **the manager's window:** it hasn't been looked at yet.
-
----
-
-## Stage 1: Proof of concept (`mod-poc\`)
-
-Answers the questions everything else stands on.
-
-```powershell
-cd "C:\Coding\Sir Fallen\mod-poc"; .\setup.ps1; .\launch.ps1
-```
-
-In the game: the yellow MODDED tag (top right), your progress, the Steam overlay
-(Shift+Tab), and finishing one leaderboard level (the counter goes up). Quit, then:
-
-```powershell
-.\check.ps1
-```
-
-**Pass:** every line PASS (the "new game autoloads" line may FAIL; just note
-what it lists).
-
-| If you see | It means | Next |
-|---|---|---|
-| No MODDED tag, no `sfpoc_report.json` | The game ignores `override.cfg` (Godot 4.6+ can turn it off) | Stop. The whole approach needs another way in; send the check output |
-| "The modded save folder is not in use" | `override.cfg` is read, but the save-folder setting is ignored | Send the report. Core would have to move the saves itself |
-| "did not load first" | The autoload re-ordering didn't work | Send the report and log |
-| "gate did not compile" | The live `steam.gd`'s method types confused the generator | Send the report: it has `gate_source` |
-| Steam not connected / no overlay | The copied exe isn't seen as the Steam game | Send it; the fix is starting through a Steam launch option |
-| "unknown autoloads" | The September build added autoloads | Fine; send the names |
-
----
-
-## Stage 2: The SDK tool on your PC
-
-```powershell
-cd "C:\Coding\Sir Fallen\sir-fallen-sdk"; .\sfmod.ps1 check; .\sfmod.ps1 build all
-```
-
-**Pass:** every mod `ok`, and six zips in `dist\`. No Godot involved.
-
----
-
-## Stage 3: Loader + Core only
-
-This is the big one: about 29 of the game's scripts get the fork's changes as extensions.
-
-```powershell
-.\devplay.ps1 core
-```
-
-Check in the game:
-- [ ] Nothing in the bottom-left corner, in play or paused (the MODDED tag and the "Mods on" list are gone).
-- [ ] Pause menu has **Mods**, under Customization. It fades to a page with the Settings menu's scrolling background that says no mods are on (Core is hidden), the line about Steam achievements and leaderboard uploads, and **Back**.
-  - [ ] Esc and Back both return to the pause menu, still paused, with Mods highlighted. Esc again unpauses.
-  - [ ] The Helpful Guide panel (bottom-left of the pause menu) does not show on top of the Mods page, and is back afterwards.
-- [ ] The game plays like normal: main tower, a challenge level, respawns, checkpoints, moving platforms, springs, cannons. Core with no feature mods should feel exactly like the Steam game.
-- [ ] Jumps: quick taps are the **normal** game's (Bhop Fix is off).
-- [ ] Pause menu: **no Multiplayer button**. Settings: **no Online tab**. No TAS or Level Editor buttons yet.
-- [ ] The backtick (`) does what it does in the normal Steam game (the game's own dev console, which only opens for the developer).
-- [ ] Finish a challenge level that has a leaderboard: the leaderboard still **shows Steam times** (reads work), and your time does **not** appear on Steam.
-
-Quit, then:
-
-```powershell
-.\devplay.ps1 -Report
-```
-
-**Pass:** all PASS, including "Steam save untouched". Then:
-- **Drift:** read it. "new"/"gone" lists are expected after a game update.
-- **OVERRIDDEN BUT GONE:** lines are what break things.
-
-| If you see | Likely cause | Fix |
-|---|---|---|
-| Message box "Some mods don't fit this version" listing `ext/...` files | That extension didn't compile against the September scripts. `godot.log` says why (`SCRIPT ERROR` / `Parse Error`) | Send the log. Typical: "member X already exists in parent" means the game added that var too: a `drop` rule in `tools/convert_rules.json` |
-| "its parent script was loaded before the parent's extension" | Load order | Send the report |
-| A level crashes or behaves oddly | A whole function was replaced with the August (3.000.007) version, and the September game changed it | Send the log plus which level. The real fix is the developer's current scripts (see DESIGN.md) |
-| Steam save FAIL | Something wrote the real save. Stop playing modded | Send everything. (One false alarm: Steam Cloud downloading a newer save from another PC during the session) |
+- [ ] `in_place` lists at most the font `Outfit-Bold.ttf` (utils.gd loads it
+      before the loader runs). If a pack replaces that font, its text changes.
+- **Is the fallback needed?** Only if a row fails **and** `applied` lists the
+  file with no warning. Then close the manager, in PowerShell run
+  `$env:SF_PACK_NODE_SWAP = "1"` and start the manager from that window
+  (`npm run tauri dev`). Play the row again: the report shows
+  `"node_swap": true`. Right now? Tell an agent to make it the default.
+  Still wrong? Neither works; send the usual.
+- Game won't start with a pack on? Look at the end of `godot.log` for a
+  `packs.gd` error and send those lines. More detail on the untried Godot
+  APIs: `sf-sdk\TEST_PLAN_packs.md`.
 
 ---
 
-## Stage 4: Small flag mods (one at a time)
+# Part 2. The mods in detail
 
-```powershell
-.\devplay.ps1 bhop_fix
-```
-- [ ] A very quick jump tap (press and release in one frame) gives a short hop, not a full jump.
+### 2.1 All of Frogorian's mods together (SPEC 15.6) (UNTESTED)
+- [ ] All five code mods on. Report `mods` order:
+      `core, level_editor, practice, tas, uncapped_fps, unlock_everything`
+      (by id now; the old `order` numbers are gone).
+- [ ] Pause menu: Customization, TAS, Level Editor, Mods.
+- [ ] A normal session: title, a few levels, pause menu, settings.
+- [ ] Report `warnings`: none about hooks a manifest doesn't list.
+- [ ] One press of H hides every mod's HUD; the next shows it again. The
+      choice survives a restart.
 
-```powershell
-.\devplay.ps1 unlock_everything
-```
-- [ ] After the splash, Customization shows every armor, aura, item and Akamaru skin, plus all name and sticker colours.
-- [ ] The moving-platform reset key works (it used to be the separate Platform Reset Unlocked mod). Your copied save probably has it unlocked anyway; the real test is a fresh modded save (rename `%APPDATA%\SirFallenModded` first).
-- [ ] Phoenixheart DLC is **not** unlocked unless you own it.
-- [ ] Report: Steam save untouched.
+### 2.2 Core (UNTESTED)
+- [ ] **Bhop Fix is built in:** a very quick jump tap always gives a short hop,
+      also on the frame of landing. A held jump is full height. Walls and
+      slopes feel as before. There is no Bhop Fix mod.
+- [ ] **Mods pages:** Pause > Mods lists the mods that are on (Core hidden).
+      Up/Down (keyboard and controller) move through the list and Back, never
+      onto a pause button behind the page. Each mod's page lists its real
+      keys. Esc and Back return, with the entry highlighted.
+- [ ] No Multiplayer button in the pause menu; no Online tab in Settings.
+- [ ] **Jumpable cannonball:** in a level editor level, a cannon set to
+      jumpable fires blue balls you can bounce on (`le_ball_top.gd` is in Core now).
+- [ ] **A friends-test (v1) mod:** add an old v1 mod zip as a local mod. The
+      game still starts; `warnings` says it "is made for the old Core
+      (sf_api 1)" and it registers nothing. (Optional.)
 
----
+### 2.3 TAS (UNTESTED)
+- [ ] Finish a level with the TAS on: no leaderboard submit.
+- [ ] O does nothing as the game's ghost key. With TAS only, `reserved_actions`
+      lists only `ghost_online` and `controller_ghost_online`.
+- [ ] Ctrl+R does nothing while the TAS is on. With the picker open, H does nothing.
+- [ ] TAS + Uncapped FPS at 240: TAS on drops to 60 FPS / 60 ticks (record,
+      frame-step, fast-forward as before); T off goes back to 240. TAS's Mods
+      page says it stays at 60.
+- [ ] TAS + Practice: turning the TAS on turns practice and teleport mode off.
+- [ ] TAS + Level Editor: opening the editor turns the TAS off; T does
+      nothing in the editor and its quick Play; back in the game T works.
 
-## Stage 5: TAS and Practice (separate mods since 2026-12-06)
+### 2.4 Practice (UNTESTED)
+- [ ] Practice only. Report: `registrations.practice` has `mode` and
+      `respawn_handler`; `claims.dev_console_key` is `practice`;
+      `reserved_actions` has `countdown` and `controller_countdown`.
+- [ ] ` turns practice mode on (panel top right); the game's dev console
+      doesn't open. The blue and orange speed readouts show; H hides them.
+- [ ] C places a checkpoint; dying respawns on it with its max speed, max fall
+      speed and double jump. Ctrl respawns at once. M removes it. V and the
+      scroll wheel change the caps by 0.5.
+- [ ] Alt: teleport mode ([TELEPORT MODE]); Left/Right go through checkpoints.
+- [ ] Finish with practice or teleport on: no leaderboard submit. Ctrl+R does
+      nothing while practice is on. Practice off: the game's checkpoint again.
+- [ ] Practice + Level Editor: in the editor the wheel zooms, ` is quick Play,
+      Alt does nothing, no yellow flag; quick Play respawns at the level's
+      spawn. Leave the editor: practice is still on.
+- [ ] Practice + Uncapped FPS, Show FPS on: timer, then the two readouts, then
+      "N fps", no gaps or overlaps.
 
-First TAS on its own, then Practice on its own, then both together:
+### 2.5 Unlock Everything (UNTESTED)
+- [ ] After the title, the wardrobe has every skin, aura and item, all name
+      and sticker colours. `godot.log` has
+      `[UnlockEverything] unlocked N things in the modded save` once.
+- [ ] Paid DLC: see 1.6. The Steam save didn't change.
 
-```powershell
-.\devplay.ps1 tas
-```
-- [ ] Pause menu has a **TAS** button. Record, play back, frame-step, save states (Shift+1..9 / 1..9).
-- [ ] Pause → **Mods** lists TAS. Clicking it opens a page titled TAS with what it does and its keys; check the keys listed are the real ones. Back (or Esc) returns to the list with TAS highlighted; Esc again returns to the pause menu.
-- [ ] No speed readouts on the right (those are Practice's now); H hides the TAS panel (it starts shown).
-- [ ] The log has no flood of "AnimationPlayer has no current animation" any more.
-
-```powershell
-.\devplay.ps1 practice
-```
-- [ ] The blue and orange speed readouts on the right; H hides them.
-- [ ] Practice mode (`), checkpoints, scroll wheel on the max speeds; teleport mode (Alt, shows [TELEPORT MODE]). No FPS counter (that is Uncapped FPS now).
-- [ ] No TAS button in the pause menu.
-
-```powershell
-.\devplay.ps1 tas practice
-```
-- [ ] Pause → **Mods** lists Practice and TAS. Up/Down (keyboard and controller) move through the list and Back and never land on a pause menu button behind the page. Practice's page has three key groups (Practice mode, Teleport mode, HUD), headers in gold; if it is taller than the screen, the mouse wheel and Up/Down scroll it.
-- [ ] Both work; one press of H hides everything, the next shows it again.
-- [ ] While recording a TAS movie, H can't hide the HUD.
-- [ ] Press H to show the HUD, quit the game, Launch again: it's still shown. Hide it, quit, Launch: still hidden.
-
----
-
-## Stage 6: Uncapped FPS
-
-New 2026-12-08. Core changed for it as well: run stages 3 and 4 again after this.
-The physics was worked out in `..\sir-fallen-frame-rate` (see `FRAME_RATE.md` there,
-"Sub-tick"). This is that mode, ported, with the test keys and overlay left out.
-
-```powershell
-.\devplay.ps1 uncapped_fps
-```
-- [ ] Settings > Display has two new rows at the bottom: **Frame Rate** (60 (Default), 120,
-      144, 165, 240, 280, 360, 480, Monitor; 60 the first time) and **Show FPS** (off the
-      first time). The Frame Rate box and its list use the labels' text size (smaller than
-      Window Mode's). Keyboard and controller reach them, and Back still works.
-- [ ] Pause > Mods > Uncapped FPS: two short lines.
-- [ ] Show FPS on: "N fps" at the top right, right under the speedrun timer; at the top when
-      the timer is off (Gameplay > Speed Run Timer). H hides it.
-- [ ] Frame Rate 60: the game exactly as shipped (bhops, slope jumps, the spike-edge
-      no-direction bhop, head jump into foot jump).
-- [ ] Frame Rate 240 (or your monitor's): the knight moves smoothly; the FPS counter reaches it.
-      Then the same checks as at 60, with the same timing: bhop chains, the spike-edge
-      no-direction bhop (keeps your speed), jump buffer with the double jump used (jumps
-      straight off the landing), slope jumps and the fast down-slope jump, coyote off an
-      edge, head bumps (no floating), head jump into foot jump, wall slides and wall jumps,
-      moving platforms (ride, then jump off with their speed), springs, spikes, orbs,
-      ice, sand, death and respawn.
-- [ ] Quit and Launch again: both settings kept.
-- [ ] The opening cutscene plays at normal speed with Frame Rate above 60. So do
-      Sir Downwell and the April Fools levels (they run at 60 ticks).
-- [ ] Flying books spin at their normal speed.
-- [ ] Finish an editor level at 240: the time goes on its leaderboard (sub-tick runs
-      are not assisted).
-
-```powershell
-.\devplay.ps1 uncapped_fps tas practice
-```
-- [ ] TAS on: the game is at 60 ticks and 60 FPS (record, frame-step, fast-forward all as
-      before). TAS off again: back to your frame rate. TAS's Mods page says it stays at 60.
-- [ ] Practice on, Show FPS on: the timer, then the blue and orange readouts, then "N fps"
-      under them, with no gaps or overlaps.
-- [ ] Practice: checkpoints, Ctrl respawn and teleport mode work at 240; respawning at
-      a checkpoint is a clean respawn.
-- [ ] Without the mod (`.\devplay.ps1 practice`): no new settings rows, the game at 60.
-
----
-
-## Stage 7: Level Editor
-
-```powershell
-.\devplay.ps1 level_editor tas practice
-```
-
-Your standalone editor's levels aren't in the modded save yet. Stage 9's import
-brings them over; for now, make a quick level.
-- [ ] Pause menu has **Level Editor**. Level select opens; make, save and playtest a level; "back to editor" works.
-- [ ] Moving springs, turned blocks, darkness, custom art (Art Studio), grass: spot-check the 0.3.x features.
-- [ ] Browse tab: needs the level server's address, name and key in `le_online.cfg`. Copy yours from `%APPDATA%\SirFallenLevelEditor` into `%APPDATA%\SirFallenModded`, or wait for Stage 9. Download a level, play it, finish:
-  - [ ] the leaderboard shows level-server names;
-  - [ ] a clean run is posted to the Pi;
-  - [ ] a run with TAS or practice used at any point is **not** posted (the log says "not sending").
-- [ ] Your own level's leaderboard: your time only, kept on this PC.
-- [ ] The editor never offers its own update (updates come from the manager now).
+### 2.6 Level Editor (UNTESTED)
+For the online steps the local server from 0.3 must be running.
+- [ ] Level Editor only. Report: `registrations.level_editor` has
+      `pause_button`; no SFCore warnings.
+- [ ] Pause menu: "Level Editor" after Customization (after "TAS" if on), then
+      "Mods". It opens the level select. No "Update" button. Its Mods page
+      lists the editor's keys.
+- [ ] **Old levels:** copy a friends-test level into
+      `%APPDATA%\SirFallenModdedNext\le_levels\` by hand. It opens, plays and
+      edits the same (springs, gravity and darkness zones, custom art). A level
+      with an upside-down tower and one made with the old challenge path load.
+- [ ] **Saving:** edit, Ctrl+S: no "did not load back" / "saved N parts"
+      warning. Reopen from the level select: the change is there; play it: there
+      too. Save, change, save again, play: the second change is there.
+- [ ] **Presets:** save one and pick it at once: it's the new one. Save over it
+      with the same name, pick it: the newer one. Placing one keeps it in hand;
+      Esc lets go.
+- [ ] **Hidden walls:** paint (N), Shift+N hides them (see-through, outlined)
+      on old (TileMap) and new (TileMapLayer) levels; Shift+N shows them.
+      Played: walk through, fade, as before.
+- [ ] **Art in levels:** a level using an older art piece is listed in the Art
+      Studio; "update" swaps it to the newest. Someone else's art shows
+      "Art by ..." on the card.
+- [ ] **Online:** Browse lists the local server's levels; upload, download,
+      like, comment, delete work; a shared level's board shows times. A run
+      with TAS or practice used is not sent ("not sending" in the log).
+- [ ] Server stopped: Browse says it can't reach the server; the rest works.
+- [ ] **Download check:** in `_local_publish\server_data`, edit an uploaded
+      level's `.tscn` so one line reads
+      `position = Vector2(0, 0) [sub_resource type="GDScript" id="x"]`.
+      Download it: refused ("a resource line the check can't read").
 
 ---
 
-## Stage 8: The manager
+# Part 3. The manager (UNTESTED unless marked)
 
-One-time setup, on Windows:
-1. Install Rust from rustup.rs and Node.js LTS (both official installers).
-2. In `sf-mod-manager`: `npm install`. (Placeholder icons are already in `src-tauri\icons`; `npm run tauri icon <png>` replaces them.)
-3. `npm run tauri dev`.
+### 3.1 Mod list v2 (SPEC 9)
+- [ ] Stop the server, restart the manager: "Offline: using the mod list from
+      <date>"; mods still launch from downloaded zips.
+- [ ] No manager-update check at all in the next edition.
+- [ ] Serve an older index (an earlier `index-v2.json` with a lower `seq`):
+      refused ("older than the list you have"); the newer one stays.
+- [ ] Server answers 429 or 503: "The server is busy. Try again later."
+- [ ] An entry with two `urls`, the first wrong: the download falls through to
+      the next, then `/api/mods/blob/<sha>`.
+- [ ] A large mod (tens of MB) downloads without the manager's memory jumping.
+- Fails? Send a screenshot and the server window's output.
 
-Then:
-- [ ] The window opens on Home: the knight, "Sir Fallen", the profile dropdown and a big **Launch** button. The top bar title lines up with Home, Mods and Settings.
-- [ ] **Settings → Steam folder** shows the SirFallen folder it found, on the right. **Browse...** opens a folder picker: picking the SirFallen folder (or the library or Steam folder above it) works, any other folder says so in the status line.
-- [ ] **Mods:** the Pi's mods are listed within a few seconds, in order (Unlock Everything, Practice, Level Editor, TAS, Bhop Fix). Core isn't listed (it's built into the manager). There's no "Add from file" button: only the Pi's mods are offered.
-- [ ] **Add to profile** on TAS and Level Editor: each button turns into **Remove**, and Remove takes it out again.
-- [ ] **Launch** (the warning about Steam achievements and leaderboards comes first, until you tick "Don't show this again").
-  - [ ] It runs `%LOCALAPPDATA%\SirFallenMods\runtime\<build>\sir_fallen.exe`.
-  - [ ] The first time, the status says the modded save was made from a copy.
-  - [ ] **Settings → Open game logs** opens the modded save's `logs` folder, and **Open runtime folder** opens `runtime\<build>`.
-- [ ] Normal play is just Steam's Play button: no Mods entry in the pause menu.
-- [ ] **Profile bar** (above the tabs, on every tab): **New** makes an empty profile and switches to it (the Launch button follows the name). **Rename** and **Delete** act on the profile shown. The dropdown switches back, with each profile's own mods. Delete is greyed out with only one profile.
-- [ ] **Copy share code**, then **Import a code**: the profile comes back pinned.
-- [ ] **Settings → Modded save:** each Launch adds a backup (Open backups). "Start again from my Steam save" works and backs up first.
+### 3.2 Withdrawn mods (SPEC 9.4)
+- [ ] Add a mod to `revoked` (by id, `versions: "*"`), rebuild the index,
+      Refresh: a red notice "<Name> <version> was withdrawn: <reason>. It has
+      been turned off." It's off in every profile; its zip is gone.
+- [ ] Restart: the notice doesn't come back. Add mod from file with that zip:
+      refused.
+- [ ] A profile that had `bhop_fix`: dropped, with "Bhop Fix is now part of
+      Sir Fallen Core." once.
 
-After `sfmod build core`, run `npm run sync-sdk` in `sf-mod-manager` so the manager carries that Core.
+### 3.3 Overlaps and claims (SPEC 5, 6)
+- [ ] Two test mods that both claim `player_tick`: the Mods page shows the
+      error; Play refuses.
+- [ ] A mod that `replaces` a function another `overrides`: yellow
+      **Overlaps** tag; the fold-out says "X replaces f.g, so Y's change to it
+      doesn't run."
+- [ ] After a launch: Settings > Troubleshooting > Last launch lists the
+      loader's warnings.
 
----
+### 3.4 Local mods (SPEC 8)
+- [ ] Add mod from file the first time: the "haven't been reviewed" warning,
+      once. A good zip: added, on, red **Local – not reviewed** tag.
+- [ ] A zip with a `.dll`, a `../` name, or `sfmods/core/`: refused with the reason.
+- [ ] Add mod folder on `public\mods\<some mod>`: the path is shown. Change a
+      file, Play: the change is in the game (re-zipped into `SirFallenModsNext\dev\`).
+- [ ] A folder with a junction inside `res\`: refused ("link or junction").
+- [ ] A local copy of a listed mod: the row gets a **Copy: reviewed/local**
+      switch; Play uses the chosen one (`sf_launch.json` `source`).
+- [ ] **Remove local copy**: gone; the folder itself is untouched.
 
-## Stage 9: Migration from the standalone Level Editor
+### 3.5 Resource packs in the manager (SPEC 7.5)
+- [ ] Packs are listed under **Resource packs**. The last one turned on is on
+      top; ▲/▼ reorder.
+- [ ] `sf_launch.json` lists code mods first, then packs in the shown order
+      (`"type": "pack"`).
 
-- [ ] With a standalone Level Editor on this PC, a green bar at the top offers **Import**. Press it: your levels, downloads, custom art, TAS movies, settings and level-server name come over (files already in the modded save are kept), and the bar goes away for good.
-- [ ] **Settings** has a Standalone Level Editor section (marked "imported", with **Import again**). On a PC without one, there's no card and no bar.
-- [ ] Launch with Level Editor: your levels are in My Levels, Browse knows your name, and your Pi times are still yours.
-
----
-
-## Stage 10: The Pi (mod list and manager updates)
-
-The manager talks to the same Pi as the level editor, built in: no address to
-type. Old standalone Level Editor copies keep working; the Pi only gains four
-read-only addresses (`/api/mods/...`, `/api/manager/...`).
-
-**Keys (once).** Keep both private keys only on this PC, and back them up: losing
-one means every friend has to reinstall the manager by hand.
-1. Mod list key, in `sir-fallen-sdk`: `.\sfmod.ps1 keygen`
-2. Updater key, in `sf-mod-manager`:
-   `npm run tauri signer generate -- -w ..\sir-fallen-sdk\keys\manager_updater.key`
-   (pick a password and remember it, or press Enter for none).
-3. In `sf-mod-manager`: `npm run set-keys`. It copies the two **public** keys
-   into the manager.
-
-**Server.** Claude copies the new `level_server\server.py` to the Pi and
-restarts the service, only after you say yes. Then, in an old Level Editor copy:
-- [ ] Browse, upload and leaderboards work as before.
-
-**Mods.**
-1. `.\sfmod.ps1 index`, then `.\sfmod.ps1 publish` (it asks first).
-2. In the manager (`npm run tauri dev`): **Mods → Refresh** lists them, in the order Unlock Everything, Uncapped FPS, Practice, Level Editor, TAS, Bhop Fix.
-- [ ] No "no mod-index key" banner.
-- [ ] Launch: the mods download from the Pi and are checked (zips you added from a file before are ignored).
-
-**Manager updates** (everything stays 1.0.0: builds are told apart by build time).
-1. In `sf-mod-manager`: `.\scripts\release.ps1` (asks for the updater key's
-   password). Unzip `..\Share\Sir Fallen Mod Manager.zip` and install from it,
-   as a friend would.
-2. `.\sfmod.ps1 publish-manager` (asks first).
-- [ ] The installed manager's "i" box says Version 1.0.0 (build <date and time of step 1>).
-3. Change anything small (a word in CHANGELOG.md is enough), run `release.ps1`
-   again, then `publish-manager` again.
-- [ ] Open the installed manager: nothing shows for a few seconds (it updates in the background, no installer window), then the
-      manager opens on the newer build. Double-clicking again meanwhile starts no second copy.
-- [ ] Its "i" box now shows the newer build time; profiles and mods are still there.
-- [ ] Open it once more: no update this time (it's on the Pi's build).
-- [ ] `publish-manager` refuses the same build twice ("already has this build").
-
-**Level server and the old editor**
-- [ ] The Level Editor mod: Browse lists levels, upload and leaderboards work
-      (also on a PC that never had the standalone editor).
-- [ ] The old standalone editor: Browse says "Could not reach the server (it answered 410)".
-
-Then send `Share\Sir Fallen Mod Manager.zip` to one friend first.
-
-## After a Steam update
-
-The manager keeps the old build in `runtime\` and keeps playing it while the mods
-list only the old `game_builds`. To move up:
-1. Get the developer's current scripts (ideal), or play the new build with
-   `devplay.ps1 core` and read the drift.
-2. Fix the rules, then run `convert`, bump Core's version, set `game_builds`, and
-   build.
-3. Repeat stages 3-7 quickly, then publish.
+### 3.6 Profiles
+- [ ] New / Rename / Delete on the profile bar; switching keeps each
+      profile's mods and packs. Copy share code, then Import: it comes back.
+- [ ] Settings > Modded save: each Play adds a backup; "Start again from my
+      Steam save" backs up first.
 
 ---
 
-## Friends test fixes (2026-12-10)
+# Part 4. Loader refusals (UNTESTED; each should stop with a clear message before anything loads)
 
-- [ ] **Title:** after Neverknow's card the title reads **Sir Modded**, centered, at the logo's letter size and height, and fades out as before.
-- [ ] **Turned decoration (tile palette):** hold a long decoration, press R: the white outline turns with it and the picture sits where it lands.
-- [ ] **Sideways spring:** select a spring, "Sideways launch raises max speed" is on by default (as before).
-  - Turn it off, turn the spring sideways and play: a fast launch that slows back to your normal speed in the air, within about a second.
-  - Too fast or too slow? That's `LE_SPRING_DRAG` (2.5) in `tools/convert_rules.json`.
-- [ ] **Presets:** place one; the preset stays in hand, so clicking again places another. Esc lets go.
-- [ ] **Art Studio, new decoration:**
-  - [ ] It starts at 2 x 2 blocks (32 x 32), with "Each yellow box is one block in the game..." under the tools.
-  - [ ] **Expand** adds a block on every side; **Shrink** takes one away (greyed out at 2 x 2).
-  - [ ] Draw at the edge, Shrink, Save: the saved decoration doesn't have those pixels.
-  - [ ] Draw at the edge, Shrink, then Expand: what you drew there is back.
-  - [ ] Undo undoes an Expand or Shrink.
-- [ ] **Back with unsaved drawing:** asks Save / Don't save / Cancel. With nothing changed, Back just goes back.
-- [ ] **Spelling:** "color" and "Recolor" everywhere in the Art Studio, and in Unlock Everything's description.
+- [ ] **Native code in a zip (SPEC 15.11):** copy `chain_test` somewhere, add
+      an empty `res\sfmods\chain_test\x.dll`, Add mod folder, Play: stopped
+      with "contains a native library or program (...x.dll)" (by the manager
+      or the loader).
+- [ ] `"sf_api": 3` in a test mod's manifest: "needs a newer Sir Fallen Core".
+- [ ] Two mods with `"claims": ["player_tick"]`: "both claim".
+- [ ] `"replaces": ["jump_check"]` on `res://player/player.gd`: "Sir Fallen
+      Core protects".
+- [ ] **Broken packs.gd (Wave 3):** with a pack on, Play once, then quit. Add
+      a line `this is not gdscript` at the top of
+      `runtime\<build>\sfboot\packs.gd` and start `runtime\<build>\sir_fallen.exe`
+      by hand. The loader stops with "The resource pack loader
+      (sfboot/packs.gd) is broken and can't be loaded" (no crash, no half-loaded
+      game). Play from the manager afterwards rewrites the file.
+(The manager should block the first four before Play; these check the loader
+too.)
+
+---
+
+# Part 5. Friends-test features still work (UNTESTED)
+
+Quick checks of what the fork added, now in Core and the Level Editor.
+- [ ] Title: after Neverknow's card it reads **Sir Modded**, centred, then
+      fades as before.
+- [ ] Turned decoration: hold a long decoration, R: the outline turns with it.
+- [ ] Sideways spring: "Sideways launch raises max speed" on by default; off
+      and sideways: a fast launch that slows back within about a second.
+- [ ] Art Studio: a new decoration starts at 2 x 2 blocks; Expand/Shrink;
+      shrunk pixels don't save; Expand brings them back; Undo undoes them;
+      Back with unsaved drawing asks Save / Don't save / Cancel; "color" and
+      "Recolor" spelling.
+- [ ] Moving springs, turned blocks, darkness, grass: spot-check.
+- [ ] A finished editor level at 240 FPS (Uncapped FPS) goes on its board
+      (sub-tick runs are not assisted).

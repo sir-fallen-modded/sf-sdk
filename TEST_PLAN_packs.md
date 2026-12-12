@@ -1,3 +1,5 @@
+> **Merged into [sf-sdk/TEST_PLAN.md](TEST_PLAN.md) (Wave 3, 2026-12-12). Follow that one; this file is kept for reference.**
+
 # Test plan: resource packs (area E) -- UNTESTED
 
 Nobody has run any of this in the game. `packs.gd` was written against the
