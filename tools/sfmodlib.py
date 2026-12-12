@@ -45,7 +45,7 @@ TOP_FIELDS = {
     "marks_runs_assisted", "flags", "help", "config", "hidden", "required", "protected",
     "pack", "built",
 }
-EXT_FIELDS = {"target", "script", "autoload", "overrides", "replaces", "vanilla_methods", "replace", "manual"}
+EXT_FIELDS = {"target", "script", "autoload", "overrides", "replaces", "vanilla_methods", "depth", "replace", "manual"}
 PACK_FORBIDDEN = ["autoloads", "extensions", "hooks", "claims", "reserved_actions", "flags", "config",
                   "marks_runs_assisted", "load_after", "load_before", "protected"]
 CORE_ONLY = ["hidden", "required", "protected"]

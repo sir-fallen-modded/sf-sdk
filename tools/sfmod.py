@@ -651,6 +651,28 @@ def game_methods(target):
     return names
 
 
+def game_parent(target):
+    """The game script a game script extends (res path), or None (a native class)."""
+    p = os.path.join(VANILLA, target[len("res://"):])
+    if not target.startswith("res://") or not os.path.isfile(p):
+        return None
+    ext = extends_of(read(p))
+    if ext[:1] in "\"'":
+        return ext.strip("\"'")
+    return {c: path for path, c in game_classes().items()}.get(ext)
+
+
+def game_depth(target):
+    """How many scripts a game script sits on, itself included (the decompile).
+    The loader extends parents before children by it (built manifests' "depth")."""
+    d, seen, t = 0, set(), target
+    while t and t not in seen and os.path.isfile(os.path.join(VANILLA, t[len("res://"):])):
+        seen.add(t)
+        d += 1
+        t = game_parent(t)
+    return d
+
+
 def vanilla_methods(target):
     p = os.path.join(VANILLA, target[len("res://"):])
     if not os.path.isfile(p):
@@ -987,6 +1009,10 @@ def build_mod(mod_id):
             vm = vanilla_methods(e["target"])
             if vm:
                 e["vanilla_methods"] = vm
+            if not e.get("replace"):
+                dp = game_depth(e["target"])
+                if dp:
+                    e["depth"] = dp
         exts.append(e)
     if "extensions" in man:
         man_out["extensions"] = exts
