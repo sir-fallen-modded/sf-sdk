@@ -1,20 +1,29 @@
 #!/usr/bin/env python3
-"""Sir Fallen mod SDK tool.
+"""Sir Fallen mod SDK tool (the public workspace: SPEC.md section 13).
 
-Run from Windows with .\\sfmod.ps1 <command> (it runs this in WSL, like the
-level editor's release tool), or directly with python3 in WSL.
+Run from Windows with .\\sfmod.ps1 <command> (it runs this in WSL), or with
+python3 in WSL from sf-sdk: python3 tools/sfmod.py <command>.
 
-    convert            fork scripts -> Core's extension scripts (see convert_rules.json)
-    sync [mod]         copy the fork's new files into the feature mods (see mods/<id>/sync.json)
-    check [mod]        rule checks (no class_name, no vanilla paths, manifest valid, ...)
-    build [mod|all]    check, then zip each mod into dist/<id>-<version>.zip
-    keygen             make the mod-index signing key (keys/mods_private.pem)
-    index              sign dist/ into dist/index.json for the manager (all but Core, which ships inside it)
-    publish            send dist/ blobs + index.json to the Pi (asks first)
-    publish-manager    send the built mod manager installer to the Pi as its update (asks first)
-    status             what's built, what's published
+    convert              fork scripts -> Core's extensions (convert_rules.json), into mods/core
+    sync [mod]           copy the fork's new files into the feature mods (mods/<id>/sync.json)
+    check [ids] [--json] manifest v2 rules, the scanner, and the overlap report of the mods together
+    order [ids]          the load order of these mods (plus Core and what they require)
+    build [ids|all]      check, then zip each mod into sf-sdk/dist/<id>-<version>.zip
+    pack <id>            build a resource pack (tools/sfpack.py)
+    pack-template        the template pack (tools/sfpack.py)
+    keygen               make TEST signing keys in sf-sdk/keys (refuses to overwrite)
+    index                sign dist/ into _local_publish/mods/index-v2.json (+ v1 index.json), test key
+    publish              copy the blobs next to the index in _local_publish/mods (local; no network)
+    publish-manager      the built manager's update into _local_publish/manager (local)
+    vendor-scanner       copy sf-mods-index/scanner into tools/sfscan (Wave 3)
+    devprep [mods]       dist/devplay/: override.cfg, sf_launch.json, sfboot/, mod zips
+    devreport            read dist/devplay/sf_report.json
+    status               what's built, what's in the local index
 
-Nothing here starts Godot or the game.
+publish and publish-manager only reach the Pi with --target pi AND SF_ALLOW_PI=1.
+Paths: SF_WORKSPACE, SF_MODS, SF_BASE, SF_VANILLA, SF_FORK, SF_MANAGER,
+SF_PUBLISH_DIR, SF_INDEX_REPO, SF_EDITION (next|live). Nothing here starts
+Godot or the game.
 """
 from __future__ import annotations
 
@@ -31,7 +40,8 @@ import time
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gdsplit import split, index as gd_index, Member  # noqa: E402
+from gdsplit import split, index as gd_index, Member, extends_of  # noqa: E402
+import sfmodlib as L  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.dirname(HERE)
@@ -410,6 +420,10 @@ def cmd_convert(args):
             conflicts += [(rel, k) for k in rep["conflict"]]
             print("%-55s replaced: %2d changed, %2d added, %d merged, %d hand-merged%s" % (rel, len(rep["changed"]), len(rep["added"]), len(rep["merged"]), len(rep["resolved"]), ("  CONFLICTS: %d" % len(rep["conflict"])) if rep["conflict"] else ""))
             continue
+        # Every function the link defines that the game script (or a script it
+        # extends) has is an override, also ones the fork only added in a child.
+        inherited = set(L.func_info(out)) & game_methods("res://" + rel)
+        overridden += sorted(inherited - set(overridden) - L.NEVER_SUPER)
         dest = os.path.join(CORE_EXT, rel)
         write(dest, out)
         entry = {
@@ -549,139 +563,499 @@ def cmd_sync(args):
 
 
 # ---------------------------------------------------------------------------
-# check / build
+# reading mods and the game
 # ---------------------------------------------------------------------------
 
 def mod_ids():
+    if not os.path.isdir(MODS):
+        return []
     return [d for d in sorted(os.listdir(MODS)) if os.path.exists(os.path.join(MODS, d, "manifest.json"))]
 
 
-def mod_files(mod_id):
-    res = os.path.join(MODS, mod_id, "res")
+def raw_manifest(mod_id):
+    return load_json(os.path.join(MODS, mod_id, "manifest.json"))
+
+
+def _skipped(rel):
+    """Files a zip never gets: names starting with '.' (except the imported
+    assets under .godot/imported/) and Godot's editor-only *.uid files."""
+    if rel.startswith(".godot/imported/"):
+        return False
+    return any(p.startswith(".") for p in rel.split("/")) or rel.endswith(".uid")
+
+
+def mod_files(mod_id, sub="res", everything=False):
+    root = os.path.join(MODS, mod_id, sub)
     out = []
-    for d, _dirs, fs in os.walk(res):
+    for d, dirs, fs in os.walk(root):
+        dirs.sort()
         for f in fs:
-            out.append(os.path.relpath(os.path.join(d, f), res).replace("\\", "/"))
+            rel = os.path.relpath(os.path.join(d, f), root).replace("\\", "/")
+            if everything or not _skipped(rel):
+                out.append(rel)
     return sorted(out)
 
 
-def check_mod(mod_id, all_paths=None):
-    problems = []
-    man = load_json(os.path.join(MODS, mod_id, "manifest.json"))
-    if man.get("id") != mod_id:
-        problems.append("manifest id %r is not the folder name" % man.get("id"))
-    if not ID_RE.match(mod_id):
-        problems.append("bad id (lowercase letters, digits, _)")
-    if not VER_RE.match(str(man.get("version", ""))):
-        problems.append("version must be MAJOR.MINOR.PATCH")
-    for k in ("name", "description"):
-        if not man.get(k):
-            problems.append("manifest needs %s" % k)
-    files = mod_files(mod_id)
-    allowed_vanilla = set(man.get("replaces_vanilla", []))
-    replaced = {e["replace"][6:] for e in man.get("extensions", []) if e.get("replace")} if mod_id == "core" else set()
-    allowed_vanilla |= replaced
+def core_api():
+    p = os.path.join(MODS, "core", "manifest.json")
+    if os.path.exists(p):
+        api = load_json(p).get("sf_api")
+        if isinstance(api, int):
+            return api
+    return 2
+
+
+_CLASSES = None      # res path -> class_name, for the decompile
+
+
+def game_classes():
+    global _CLASSES
+    if _CLASSES is None:
+        _CLASSES = {}
+        rx = re.compile(r"^class_name\s+(\w+)", re.M)
+        for d, dirs, fs in os.walk(VANILLA):
+            dirs[:] = [x for x in dirs if not x.startswith(".")]
+            for f in fs:
+                if f.endswith(".gd"):
+                    p = os.path.join(d, f)
+                    with open(p, encoding="utf-8", errors="replace") as fh:
+                        m = rx.search(fh.read())
+                    if m:
+                        _CLASSES["res://" + os.path.relpath(p, VANILLA).replace(os.sep, "/")] = m.group(1)
+    return _CLASSES
+
+
+_METHODS = {}
+
+
+def game_methods(target):
+    """Function names of a game script and the scripts it extends (the decompile)."""
+    if target in _METHODS:
+        return _METHODS[target]
+    _METHODS[target] = set()
+    p = os.path.join(VANILLA, target[len("res://"):])
+    if not target.startswith("res://") or not os.path.isfile(p):
+        return set()
+    text = read(p)
+    names = {m.name for m in split(text) if m.kind == "func"}
+    ext = extends_of(text)
+    parent = None
+    if ext[:1] in "\"'":
+        parent = ext.strip("\"'")
+    else:
+        by_class = {c: path for path, c in game_classes().items()}
+        parent = by_class.get(ext)
+    if parent:
+        names |= game_methods(parent)
+    _METHODS[target] = names
+    return names
+
+
+def vanilla_methods(target):
+    p = os.path.join(VANILLA, target[len("res://"):])
+    if not os.path.isfile(p):
+        return []
+    return sorted({m.name for m in split(read(p)) if m.kind == "func"})
+
+
+def link_source(mod_id, script_path):
+    if not isinstance(script_path, str) or not script_path.startswith("res://"):
+        return None
+    p = os.path.join(MODS, mod_id, "res", script_path[len("res://"):])
+    return read(p) if os.path.isfile(p) else None
+
+
+def git_out(repo, *args):
+    p = subprocess.run(["git", "-C", repo] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return p.stdout.decode("utf-8", "replace").strip() if p.returncode == 0 else ""
+
+
+# ---------------------------------------------------------------------------
+# scanner (canonical copy in sf-mods-index/scanner, vendored into tools/sfscan)
+# ---------------------------------------------------------------------------
+
+_SCANNER = []
+
+
+def scanner():
+    """The sfscan module, or None ("scanner not available")."""
+    if _SCANNER:
+        return _SCANNER[0]
+    mod = None
+    for d in (os.path.join(HERE, "sfscan"), os.path.join(INDEX_REPO, "scanner")):
+        if os.path.isfile(os.path.join(d, "sfscan.py")):
+            sys.path.insert(0, d)
+            try:
+                import sfscan  # noqa: F401
+                mod = sys.modules["sfscan"]
+            except Exception as e:  # noqa: BLE001
+                print("  ! the scanner in %s failed to load: %s" % (d, e), file=sys.stderr)
+            break
+    _SCANNER.append(mod)
+    return mod
+
+
+def scan_mod(mod_id, version=2):
+    """(problems, warnings) from the scanner (SPEC 11). A repo's scan_allow.json
+    is the author's proposal: its findings show as "needs review", never pass.
+    Core's own scan_allow.json is Frogorian's (Core ships inside the manager), so it
+    counts as reviewed. Only warnings for v1 manifests: the v2 index can't list
+    them anyway; moving a mod to v2 makes them errors."""
+    sc = scanner()
+    if sc is None:
+        return [], ["scanner not available (sf-mods-index/scanner or tools/sfscan): not scanned"]
+    folder = os.path.join(MODS, mod_id)
+    allow = None
+    if mod_id == "core" and os.path.exists(os.path.join(folder, "scan_allow.json")):
+        allow = sc.read_allow_file(os.path.join(folder, "scan_allow.json"))
+    try:
+        r = sc.scan_path(folder, allow=allow)
+    except Exception as e:  # noqa: BLE001
+        return [], ["scanner failed: %s" % e]
+    probs, warns, minor = [], [], 0
+    for f in r.get("findings", []):
+        if f.get("allowed_by"):
+            continue
+        line = "scan %s %s:%s %s" % (f.get("rule"), f.get("file"), f.get("line"), str(f.get("text", "")).strip()[:80])
+        if f.get("severity") == "error":
+            if f.get("author_allowed"):
+                warns.append(line + " (allowed by the author's scan_allow.json: needs review)")
+            elif version < 2 or mod_id == "core":
+                warns.append(line + (" (an error once this mod is v2)" if version < 2 else ""))
+            else:
+                probs.append(line)
+        elif f.get("severity") == "warn":
+            if VERBOSE:
+                warns.append(line)
+            else:
+                minor += 1
+    if minor:
+        warns.append("scanner: %d warning(s) (--verbose lists them)" % minor)
+    return probs, warns
+
+
+# ---------------------------------------------------------------------------
+# check
+# ---------------------------------------------------------------------------
+
+STUB_NAMES = ("TASManager", "PracticeMode", "SFUncappedFps", "SFSubTickEngine")
+CORE_STUB_OK = ("sfmods/core/stubs/", "sfmods/core/subtick.gd", "sfmods/core/v1_bridge.gd")
+LOAD_RE = re.compile(r"\b(?:pre)?load\s*\(\s*[\"'](res://[^\"']+)[\"']")
+
+
+def _code_text(text):
+    """GDScript with comments and string contents removed (for name searches)."""
+    return "\n".join(L._strip_comments_and_strings(ln) for ln in text.split("\n"))
+
+
+def check_mod(mod_id, ctx):
+    """(normalized manifest, problems, warnings) for one mod repo."""
+    raw = raw_manifest(mod_id)
+    errs, warns = L.validate(raw, mod_id, core_api=ctx["api"])
+    man = L.normalize(raw)
+    problems, warnings = list(errs), list(warns)
+    for f in man["_ignored_flags"]:
+        warnings.append("flag %s is ignored now (SPEC 1.3)" % f)
+    is_core = mod_id == "core"
+    if man["type"] == "pack":
+        if not os.path.isdir(os.path.join(MODS, mod_id, "pack")):
+            problems.append("a resource pack keeps its files in pack/")
+        return man, problems, warnings
+    files = mod_files(mod_id, everything=True)
+    res_set = set(files)
+    replaced = {e["replace"][6:] for e in man["extensions"] if e.get("replace")} if is_core else set()
+    classes = game_classes()
+    other_autoloads = ctx["autoloads"]        # name -> mod id, every mod's
+    requires = set(man["requires"])
     for rel in files:
         p = os.path.join(MODS, mod_id, "res", rel)
         if rel.startswith(".godot/") and not rel.startswith(".godot/imported/"):
             problems.append("%s: only .godot/imported/ may ship" % rel)
-        if not rel.startswith(".godot/") and os.path.exists(os.path.join(VANILLA, rel)) and rel not in allowed_vanilla:
-            problems.append("%s replaces a game file (extend it in Core instead)" % rel)
-        if rel.endswith(".gd"):
-            text = read(p)
-            m = re.search(r"^class_name\s+(\w+)", text, re.M)
-            if m and rel in replaced:
-                # A full replacement keeps the game's own class name, and only that.
-                game = os.path.join(VANILLA, rel)
-                if os.path.exists(game) and re.search(r"^class_name\s+%s\b" % m.group(1), read(game), re.M):
-                    m = None
-            if m:
-                problems.append("%s declares class_name %s (mods can't add global classes; use a preload const)" % (rel, m.group(1)))
-        if all_paths is not None:
-            owner = all_paths.setdefault(rel, mod_id)
-            if owner != mod_id and not rel.startswith(".godot/imported/"):
-                problems.append("%s is also shipped by %s" % (rel, owner))
-    res_set = set(files)
-    for a in man.get("autoloads", []):
+            continue
+        if _skipped(rel):
+            continue
+        if not rel.startswith(".godot/") and os.path.exists(os.path.join(VANILLA, rel)) and rel not in replaced:
+            problems.append("%s replaces a game file (extend it instead)" % rel)
+        owner = ctx["paths"].setdefault(rel, mod_id)
+        if owner != mod_id and not rel.startswith(".godot/imported/"):
+            problems.append("%s is also shipped by %s" % (rel, owner))
+        if not rel.endswith(".gd"):
+            continue
+        text = read(p)
+        m = re.search(r"^class_name\s+(\w+)", text, re.M)
+        if m and rel in replaced:
+            # A full replacement keeps the game's own class name, and only that.
+            if classes.get("res://" + rel) == m.group(1):
+                m = None
+        if m:
+            problems.append("%s declares class_name %s (mods can't add global classes; use a preload const)" % (rel, m.group(1)))
+        code = _code_text(text)
+        for lm in LOAD_RE.finditer(text):
+            if lm.group(1) in ctx["ext_scripts"]:
+                problems.append("%s loads the extension script %s (only the loader may: SPEC 2.2)" % (rel, lm.group(1)))
+        if is_core and not rel.startswith(CORE_STUB_OK):
+            for n in STUB_NAMES:
+                if re.search(r"\b%s\b" % n, code):
+                    problems.append("%s names %s; Core goes through the SF API now (SPEC 3.10)" % (rel, n))
+        if not is_core:
+            for name, owner_id in other_autoloads.items():
+                if owner_id in (mod_id, "core") or owner_id in requires:
+                    continue
+                if re.search(r"\b%s\b" % re.escape(name), code):
+                    msg = "%s names %s's autoload %s without requiring %s (use get_node_or_null(\"/root/%s\"))" % (
+                        rel, owner_id, name, owner_id, name)
+                    (problems if man["_v"] >= 2 else warnings).append(msg)
+    for a in man["autoloads"]:
         path = a.get("path", "")
         if not path.startswith("res://") or path[6:] not in res_set:
             problems.append("autoload %s: %s is not in the mod" % (a.get("name"), path))
-    for e in man.get("extensions", []):
+    for e in man["extensions"]:
+        t = e.get("target", "")
+        if not os.path.exists(os.path.join(VANILLA, t[6:])):
+            problems.append("extension target is not a game file: %s" % t)
         if e.get("replace"):
-            if e["replace"][6:] not in res_set or (e["target"][6:] + ".remap") not in res_set:
-                problems.append("replacement of %s is incomplete (needs %s and %s.remap)" % (e["target"], e["replace"], e["target"]))
-        elif e["script"][6:] not in res_set:
-            problems.append("extension script missing: %s" % e["script"])
-        if not os.path.exists(os.path.join(VANILLA, e["target"][6:])):
-            problems.append("extension target is not a game file: %s" % e["target"])
-    if man.get("extensions") and mod_id != "core":
-        problems.append("only Core extends game scripts (one owner per file); put the change behind a Core flag")
-    for f in man.get("flags", {}):
-        if not re.match(r"^[a-z_]+$", f):
-            problems.append("bad flag name %s" % f)
-    return man, problems
+            if e["replace"][6:] not in res_set or (t[6:] + ".remap") not in res_set:
+                problems.append("replacement of %s is incomplete (needs %s and %s.remap)" % (t, e["replace"], t))
+            continue
+        s = e.get("script", "")
+        if not isinstance(s, str) or s[6:] not in res_set:
+            problems.append("extension script missing: %s" % s)
+            continue
+        src = read(os.path.join(MODS, mod_id, "res", s[6:]))
+        if L.first_code_line(src) != 'extends "%s"' % t:
+            problems.append("%s must start with exactly: extends \"%s\"" % (s, t))
+        if not is_core and t in classes and t != L.STEAM_SCRIPT:
+            problems.append("%s has a class_name (%s): mods can't extend it (SPEC 2.5)" % (t, classes[t]))
+        if is_core or man["_v"] < 2:
+            continue
+        below = game_methods(t) | ctx["core_funcs"].get(t, set())
+        info = L.func_info(src)
+        for f, fi in info.items():
+            if fi["static"] and f in below:
+                problems.append("%s: static func %s overrides; static overrides aren't reached (SPEC 2.3)" % (s, f))
+            if f in (e.get("replaces") or []) and f not in below:
+                warnings.append("%s: %s is in replaces but there is nothing below to replace" % (s, f))
+        for kind, n in L.added_members(src):
+            if kind == "func" and n in below:
+                continue
+            if not (n.startswith(mod_id + "_") or n.startswith("_" + mod_id + "_")):
+                problems.append("%s adds %s %s: names a link adds must start with %s_ or _%s_ (SPEC 2.3)" % (
+                    s, kind, n, mod_id, mod_id))
+    probs, warns2 = scan_mod(mod_id, man["_v"])
+    return man, problems + probs, warnings + warns2
+
+
+def _closure(ids, all_ids):
+    """ids plus core plus everything they require (that exists)."""
+    out, todo, missing = [], ["core"] + list(ids), []
+    while todo:
+        i = todo.pop(0)
+        if i in out:
+            continue
+        if i not in all_ids:
+            missing.append(i)
+            continue
+        out.append(i)
+        for d in (raw_manifest(i).get("requires") or {}):
+            todo.append(d)
+    return out, missing
+
+
+def run_checks(ids=None):
+    """Checks the given mods (default: every mod in MODS) as if all were on together."""
+    all_ids = mod_ids()
+    want = list(ids) if ids else all_ids
+    chosen, missing = _closure(want, all_ids)
+    ctx = {"api": core_api(), "paths": {}, "autoloads": {}, "ext_scripts": set(), "core_funcs": {}}
+    raws = {i: raw_manifest(i) for i in all_ids}
+    for i, r in raws.items():
+        for a in r.get("autoloads", []) or []:
+            if isinstance(a, dict) and not a.get("stub") and a.get("name"):
+                ctx["autoloads"].setdefault(a["name"], i)
+        for e in r.get("extensions", []) or []:
+            if isinstance(e, dict) and isinstance(e.get("script"), str):
+                ctx["ext_scripts"].add(e["script"])
+    if "core" in raws:
+        for e in raws["core"].get("extensions", []):
+            src = link_source("core", e.get("script"))
+            if src is not None:
+                ctx["core_funcs"][e["target"]] = set(L.func_info(src))
+    out = {"mods": {}, "order": [], "general": [], "overlaps": None}
+    for i in missing:
+        out["general"].append("no mod %s (required by a mod being checked)" % i)
+    mans = {}
+    for i in chosen:
+        man, p, w = check_mod(i, ctx)
+        mans[i] = man
+        out["mods"][i] = {"problems": p, "warnings": w}
+    code = [mans[i] for i in chosen if mans[i]["type"] == "code"]
+    try:
+        order = L.load_order(code)
+        out["order"] = [m["id"] for m in order]
+    except L.OrderError as e:
+        out["general"].append(str(e))
+        order = code
+    try:
+        L.autoload_plan(order, VANILLA_AUTOLOADS)
+    except L.PlanError as e:
+        out["general"].append(str(e))
+    on = set(chosen)
+    for m in code:
+        for c in m["conflicts"]:
+            if c in on:
+                out["mods"][m["id"]]["warnings"].append("conflicts with %s (both are being checked together)" % c)
+    out["overlaps"] = L.overlap_report(order, link_source, game_methods, frozenset(game_classes()))
+    bad = sum(len(v["problems"]) for v in out["mods"].values()) + len(out["general"])
+    bad += sum(1 for f in out["overlaps"]["findings"] if f["severity"] == "error")
+    out["bad"] = bad
+    return out
+
+
+def print_checks(res, show_ok=True):
+    for i, v in res["mods"].items():
+        if v["problems"] or show_ok:
+            print("%-18s %s" % (i, "ok" if not v["problems"] else "%d problem(s)" % len(v["problems"])))
+        for p in v["problems"]:
+            print("    - " + p)
+        for w in v["warnings"]:
+            print("    ~ " + w)
+    for g in res["general"]:
+        print("  ! " + g)
+    if res["order"]:
+        print("Load order: " + ", ".join(res["order"]))
+    f = res["overlaps"]["findings"]
+    print("Overlaps: %d finding(s)" % len(f))
+    for x in f:
+        print("  [%s] %s (%s)" % (x["severity"], x["text"], x["kind"]))
+
+
+VERBOSE = False
 
 
 def cmd_check(args):
-    ids = args or mod_ids()
-    all_paths = {}
-    bad = 0
-    for i in ids:
-        _man, problems = check_mod(i, all_paths)
-        print("%-16s %s" % (i, "ok" if not problems else "%d problem(s)" % len(problems)))
-        for p in problems:
-            print("    - " + p)
-        bad += len(problems)
-    if bad:
+    """check [ids] [--json] [--verbose]: v2 rules, the scanner, and the overlap report of the mods together."""
+    global VERBOSE
+    VERBOSE = "--verbose" in args
+    as_json = "--json" in args
+    ids = [a for a in args if not a.startswith("--")]
+    res = run_checks(ids)
+    if as_json:
+        print(json.dumps(res["overlaps"], indent=2))
+        if res["bad"]:
+            sys.stderr.write("%d problem(s); run without --json to see them\n" % res["bad"])
+    else:
+        print_checks(res)
+    if res["bad"]:
         sys.exit(1)
 
 
+def cmd_order(args):
+    """order [ids]: the load order of these mods (plus Core and what they require)."""
+    chosen, missing = _closure([a for a in args if not a.startswith("--")], mod_ids())
+    if missing:
+        die("no mod " + ", ".join(missing))
+    code = [L.normalize(raw_manifest(i)) for i in chosen]
+    code = [m for m in code if m["type"] == "code"]
+    try:
+        print("\n".join(m["id"] for m in L.load_order(code)))
+    except L.OrderError as e:
+        die(str(e))
+
+
+# ---------------------------------------------------------------------------
+# build
+# ---------------------------------------------------------------------------
+
+def built_date(mod_id):
+    """The mod repo's last commit date, so the same commit gives the same zip (SPEC 13.4)."""
+    d = git_out(os.path.join(MODS, mod_id), "log", "-1", "--format=%cs")
+    return d if re.match(r"^\d{4}-\d{2}-\d{2}$", d) else time.strftime("%Y-%m-%d")
+
+
 def build_mod(mod_id):
-    man, problems = check_mod(mod_id)
-    if problems:
-        die("%s fails its checks; run `sfmod check %s`." % (mod_id, mod_id))
-    os.makedirs(DIST, exist_ok=True)
+    man = raw_manifest(mod_id)
+    os.makedirs(guard_write(DIST), exist_ok=True)
     out = os.path.join(DIST, "%s-%s.zip" % (mod_id, man["version"]))
     if os.path.exists(out):
-        print("  (rebuilding %s at the same version: friends' managers take it by its checksum)" % os.path.basename(out))
-    tmp = out + ".tmp"
+        print("  (rebuilding %s at the same version: managers tell builds apart by checksum)" % os.path.basename(out))
+    man_out = dict(man)
+    man_out["built"] = built_date(mod_id)
+    exts = []
+    for e in man.get("extensions", []) or []:
+        e = dict(e)
+        if not e.get("manual") and e.get("target", "").startswith("res://"):
+            vm = vanilla_methods(e["target"])
+            if vm:
+                e["vanilla_methods"] = vm
+        exts.append(e)
+    if "extensions" in man:
+        man_out["extensions"] = exts
+    entries = {"sfmods/%s/manifest.json" % mod_id: json.dumps(man_out, indent=2).encode("utf-8")}
+    for rel in mod_files(mod_id):
+        with open(os.path.join(MODS, mod_id, "res", rel), "rb") as f:
+            entries[rel] = f.read()
+    tmp = guard_write(out + ".tmp")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        def add(arc, data: bytes):
+        for arc in sorted(entries):
             zi = zipfile.ZipInfo(arc, ZIP_TIME)
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
-            z.writestr(zi, data)
-        man_out = dict(man)
-        man_out["built"] = time.strftime("%Y-%m-%d")
-        add("sfmods/%s/manifest.json" % mod_id, json.dumps(man_out, indent=2).encode("utf-8"))
-        for rel in mod_files(mod_id):
-            with open(os.path.join(MODS, mod_id, "res", rel), "rb") as f:
-                add(rel, f.read())
-    os.replace(tmp, out)
+            z.writestr(zi, entries[arc])
+    os.replace(tmp, guard_write(out))
     sha = sha256_file(out)
-    print("%-16s %-8s %8.1f KB  %s" % (mod_id, man["version"], os.path.getsize(out) / 1024, sha[:16]))
-    return out, sha, man
+    print("%-18s %-8s %8.1f KB  %s" % (mod_id, man["version"], os.path.getsize(out) / 1024, sha[:16]))
+    return out, sha, man_out
+
+
+def _sfpack():
+    p = os.path.join(HERE, "sfpack.py")
+    if not os.path.isfile(p):
+        return None
+    import importlib
+    return importlib.import_module("sfpack")
 
 
 def cmd_build(args):
+    """build [ids|all]: check everything they need together, then zip each into dist/."""
     ids = mod_ids() if (not args or args == ["all"]) else args
-    all_paths = {}
+    res = run_checks([] if (not args or args == ["all"]) else ids)
+    if res["bad"]:
+        print_checks(res, show_ok=False)
+        die("fix the problems above first")
     for i in ids:
-        _m, p = check_mod(i, all_paths)
-        if p:
-            print("%s:" % i)
-            for x in p:
-                print("    - " + x)
-            die("fix the problems above first")
-    for i in ids:
+        if raw_manifest(i).get("type", "code") == "pack":
+            sp = _sfpack()
+            if sp is None:
+                print("%-18s skipped: a resource pack (tools/sfpack.py builds packs; not there yet)" % i)
+            else:
+                sp.cmd_pack([i])
+            continue
         build_mod(i)
     if "core" in ids:
         print("Core ships inside the mod manager: run `npm run sync-sdk` in sf-mod-manager to take this build.")
 
 
+def cmd_pack(args):
+    sp = _sfpack()
+    if sp is None:
+        die("tools/sfpack.py isn't there yet (resource packs: Wave 2)")
+    sp.cmd_pack(args)
+
+
+def cmd_pack_template(args):
+    sp = _sfpack()
+    if sp is None:
+        die("tools/sfpack.py isn't there yet (resource packs: Wave 2)")
+    sp.cmd_template(args)
+
+
 # ---------------------------------------------------------------------------
-# keys / index / publish
+# keys / index / publish (all local unless --target pi)
 # ---------------------------------------------------------------------------
+
+PUB_MODS = os.path.join(PUBLISH, "mods")
+PUB_MANAGER = os.path.join(PUBLISH, "manager")
+
 
 def sign(data: bytes) -> str:
     p = subprocess.run(["openssl", "dgst", "-sha256", "-sign", PRIVATE], input=data,
@@ -694,11 +1068,11 @@ def sign(data: bytes) -> str:
 def cmd_keygen(_args):
     if os.path.exists(PRIVATE):
         die("keys/mods_private.pem already exists; a new key would orphan every manager that trusts the old one.")
-    os.makedirs(KEYS, exist_ok=True)
-    subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:3072", "-out", PRIVATE], check=True)
-    subprocess.run(["openssl", "pkey", "-in", PRIVATE, "-pubout", "-out", PUBLIC], check=True)
-    print("Made keys/mods_private.pem (keep it on this PC only) and keys/mods_public.pem.")
-    print("Put the public key into sf-mod-manager/src/core/trust.ts (MODS_PUBLIC_KEY_PEM).")
+    os.makedirs(guard_write(KEYS), exist_ok=True)
+    subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:3072", "-out", guard_write(PRIVATE)], check=True)
+    subprocess.run(["openssl", "pkey", "-in", PRIVATE, "-pubout", "-out", guard_write(PUBLIC)], check=True)
+    print("Made TEST keys: keys/mods_private.pem (keep it on this PC) and keys/mods_public.pem.")
+    print("The next-edition manager takes the public one with `npm run set-keys`.")
 
 
 def latest_dist():
@@ -723,24 +1097,52 @@ def changelog(mod_id, version):
     return m.group(1).strip() if m else ""
 
 
+def _wrap(obj):
+    text = json.dumps(obj, separators=(",", ":"), sort_keys=True)
+    return {"index": text, "sig": sign(text.encode("utf-8"))}
+
+
 def cmd_index(_args):
+    """index: sign dist/ into PUBLISH/mods/index-v2.json (v2, SPEC 9) and index.json (v1), test key."""
     if not os.path.exists(PRIVATE):
-        die("no signing key; run `sfmod keygen` first")
-    mods = []
+        die("no signing key; run `sfmod keygen` (makes TEST keys in sf-sdk/keys)")
+    v1, v2, skipped = [], [], []
+    sc = scanner()
     for mid, (ver, path) in sorted(latest_dist().items()):
         if mid == "core":
-            continue  # Core ships inside the manager (npm run sync-sdk), never through the mod list
+            continue  # Core ships inside the manager, never through the mod list
         with zipfile.ZipFile(path) as z:
             man = json.loads(z.read("sfmods/%s/manifest.json" % mid))
-        mods.append({
-            "id": mid, "version": ver, "sha256": sha256_file(path), "size": os.path.getsize(path),
+        sha, size = sha256_file(path), os.path.getsize(path)
+        v1.append({"id": mid, "version": ver, "sha256": sha, "size": size, "manifest": man,
+                   "changelog": changelog(mid, ver)})
+        if man.get("manifest") != 2:
+            skipped.append(mid)
+            continue
+        repo = os.path.join(MODS, mid)
+        v2.append({
+            "id": mid, "version": ver, "type": man.get("type", "code"), "sha256": sha, "size": size,
+            "urls": ["%s/api/mods/blob/%s" % (LOCAL_SERVER, sha)],
+            "source": {"repo": man.get("source", ""), "commit": git_out(repo, "rev-parse", "HEAD"), "tag": "v" + ver},
             "manifest": man, "changelog": changelog(mid, ver),
+            "reviewed_by": [], "reviewed_at": "",
+            "scan": {"scanner": getattr(sc, "VERSION", "") if sc else "", "allowed": []},
         })
-    index = {"format": 1, "generated": int(time.time()), "mods": mods}
-    text = json.dumps(index, separators=(",", ":"), sort_keys=True)
-    out = {"index": text, "sig": sign(text.encode("utf-8"))}
-    save_json(os.path.join(DIST, "index.json"), out)
-    print("Signed dist/index.json: " + ", ".join("%s %s" % (m["id"], m["version"]) for m in mods))
+    prev = os.path.join(PUB_MODS, "index-v2.json")
+    seq = 0
+    if os.path.exists(prev):
+        try:
+            seq = int(json.loads(load_json(prev)["index"]).get("seq", 0))
+        except (ValueError, KeyError, TypeError):
+            seq = 0
+    idx2 = {"format": 2, "seq": seq + 1, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "mods": v2, "revoked": [], "retired": [{"id": k, "note": v} for k, v in sorted(L.RETIRED.items())]}
+    save_json(prev, _wrap(idx2))
+    save_json(os.path.join(PUB_MODS, "index.json"), _wrap({"format": 1, "generated": int(time.time()), "mods": v1}))
+    print("Signed (test key) %s: seq %d, %s" % (os.path.relpath(prev, WORKSPACE), seq + 1,
+                                                ", ".join("%s %s" % (m["id"], m["version"]) for m in v2) or "no v2 mods"))
+    if skipped:
+        print("  v1 manifests, only in the v1 index.json: " + ", ".join(skipped))
 
 
 def ssh(cmd):
@@ -748,9 +1150,8 @@ def ssh(cmd):
 
 
 def confirm(question, args):
-    """Ask before publishing. `--yes` answers it, for when a script or an agent
-    runs the command and can't type (piping "y" in through wsl.exe from
-    PowerShell doesn't arrive). Only use --yes when Frogorian has said to publish."""
+    """Ask before publishing to the Pi. `--yes` answers it, for when a script
+    runs the command and can't type. Only use --yes when Frogorian has said to."""
     if "--yes" in args:
         print(question + "yes (--yes)")
         return True
@@ -761,11 +1162,45 @@ def confirm(question, args):
         return False
 
 
+def _target(args):
+    t = "local"
+    for i, a in enumerate(args):
+        if a == "--target" and i + 1 < len(args):
+            t = args[i + 1]
+        elif a.startswith("--target="):
+            t = a.split("=", 1)[1]
+    if t not in ("local", "pi"):
+        die("--target is local (default) or pi")
+    if t == "pi" and os.environ.get("SF_ALLOW_PI") != "1":
+        die("--target pi also needs SF_ALLOW_PI=1. It changes what every friend's manager gets; only Frogorian does it.")
+    return t
+
+
 def cmd_publish(args):
-    idx_path = os.path.join(DIST, "index.json")
-    upd = load_json(idx_path)
-    index = json.loads(upd["index"])
-    print("Publishing to the Pi:")
+    """publish [--target local|pi]: local (default) copies the blobs next to the
+    signed index in PUBLISH/mods for the local server. No network."""
+    if _target(args) == "pi":
+        return _publish_pi(args)
+    idx_files = [p for p in (os.path.join(PUB_MODS, "index-v2.json"), os.path.join(PUB_MODS, "index.json")) if os.path.exists(p)]
+    if not idx_files:
+        die("no signed index in %s; run `sfmod index` first" % PUB_MODS)
+    sent = {}
+    for p in idx_files:
+        for m in json.loads(load_json(p)["index"])["mods"]:
+            src = os.path.join(DIST, "%s-%s.zip" % (m["id"], m["version"]))
+            if not os.path.exists(src) or sha256_file(src) != m["sha256"]:
+                die("%s changed since `sfmod index`; run index again" % src)
+            dest = os.path.join(PUB_MODS, "blobs", m["sha256"])
+            if not os.path.exists(dest):
+                copy_file(src, dest)
+            sent[m["id"]] = m["version"]
+    print("Published locally to %s: %s" % (os.path.relpath(PUB_MODS, WORKSPACE), ", ".join("%s %s" % kv for kv in sorted(sent.items()))))
+
+
+def _publish_pi(args):
+    idx_path = os.path.join(PUB_MODS, "index.json")
+    index = json.loads(load_json(idx_path)["index"])
+    print("Publishing to the Pi (the friends' live mod list!):")
     for m in index["mods"]:
         print("  %-16s %s" % (m["id"], m["version"]))
     if not confirm("Everyone with the mod manager will be offered these. Go ahead? [y/N] ", args):
@@ -773,16 +1208,16 @@ def cmd_publish(args):
     if ssh("mkdir -p %s/blobs" % PI_MODS_DIR).returncode != 0:
         die("couldn't reach the Pi")
     staging = os.path.join(DIST, ".blobs")
-    shutil.rmtree(staging, ignore_errors=True)
-    os.makedirs(staging)
+    if os.path.isdir(staging):
+        rmtree(staging)
     for m in index["mods"]:
         src = os.path.join(DIST, "%s-%s.zip" % (m["id"], m["version"]))
         if sha256_file(src) != m["sha256"]:
             die("%s changed since `sfmod index`; run index again" % src)
-        shutil.copy2(src, os.path.join(staging, m["sha256"]))
+        copy_file(src, os.path.join(staging, m["sha256"]))
     p = subprocess.run(["rsync", "-a", "--ignore-existing", "-e", "ssh " + " ".join(SSH_OPTS),
                         staging + "/", "%s:%s/blobs/" % (PI, PI_MODS_DIR)])
-    shutil.rmtree(staging, ignore_errors=True)
+    rmtree(staging)
     if p.returncode != 0:
         die("sending the zips failed; the Pi still offers the previous index")
     p = subprocess.run(["scp", "-q"] + SSH_OPTS + [idx_path, "%s:%s/index.json.new" % (PI, PI_MODS_DIR)])
@@ -794,13 +1229,14 @@ def cmd_publish(args):
 # ---------------------------------------------------------------------------
 # publish-manager: the mod manager's own update (Tauri updater format)
 # ---------------------------------------------------------------------------
-# The manager checks PUBLIC_SERVER/api/manager/latest (server.py serves
+# The manager checks <server>/api/manager/latest (server.py serves
 # manager/latest.json) and installs the installer it names, but only if that
 # installer carries a signature from the updater key (made by
 # `npm run tauri signer generate`, built in by scripts/release.ps1).
+# The next-edition manager has no updater; the local copy is for the server tests.
 
 def manager_release():
-    """(version, installer path, signature text, notes) of the built manager."""
+    """(version, installer path, signature text, notes, build time) of the built manager."""
     conf = load_json(os.path.join(MANAGER_DIR, "src-tauri", "tauri.conf.json"))
     ver = conf["version"]
     nsis = os.path.join(MANAGER_DIR, "src-tauri", "target", "release", "bundle", "nsis")
@@ -827,8 +1263,27 @@ def manager_release():
     return ver, exe, sig, m.group(1).strip(), build_time
 
 
+def _manager_latest(ver, notes, sig, build_time, server, sha):
+    return {
+        "version": ver,
+        "notes": notes,
+        # pub_date is this build's build time, which the manager compares with its own
+        "pub_date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(build_time)),
+        "build": build_time,
+        "platforms": {"windows-x86_64": {"signature": sig, "url": "%s/api/manager/blob/%s" % (server, sha)}},
+    }
+
+
 def cmd_publish_manager(args):
+    """publish-manager [--target local|pi]: local (default) writes PUBLISH/manager/."""
+    target = _target(args)
     ver, exe, sig, notes, build_time = manager_release()
+    sha = sha256_file(exe)
+    if target == "local":
+        copy_file(exe, os.path.join(PUB_MANAGER, "blobs", sha))
+        save_json(os.path.join(PUB_MANAGER, "latest.json"), _manager_latest(ver, notes, sig, build_time, LOCAL_SERVER, sha))
+        print("Published the manager %s locally to %s" % (ver, os.path.relpath(PUB_MANAGER, WORKSPACE)))
+        return
     p = subprocess.run(["ssh"] + SSH_OPTS + [PI, "cat %s/latest.json 2>/dev/null" % PI_MANAGER_DIR],
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if p.returncode not in (0, 1):
@@ -840,26 +1295,13 @@ def cmd_publish_manager(args):
     except (ValueError, TypeError):
         pass
     # Newer = a higher version, or the same version built later (the manager's
-    # updater compares the same way: src-tauri/src/lib.rs). While friends test,
-    # everything stays 1.0.0 and only the build time moves.
+    # updater compares the same way: src-tauri/src/lib.rs).
     if live and ver_tuple(ver) < ver_tuple(live):
         die("the Pi already offers %s, newer than this %s" % (live, ver))
     if live and ver_tuple(ver) == ver_tuple(live) and build_time <= live_build:
         die("the Pi already has this build of %s (or a newer one); build again with .\\scripts\\release.ps1" % ver)
-    sha = sha256_file(exe)
-    built = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(build_time))
-    latest = {
-        "version": ver,
-        "notes": notes,
-        # pub_date is this build's build time, which the manager compares with its own
-        "pub_date": built,
-        "build": build_time,
-        "platforms": {"windows-x86_64": {"signature": sig, "url": "%s/api/manager/blob/%s" % (PUBLIC_SERVER, sha)}},
-    }
-    print("Publishing Sir Fallen Mod Manager %s, built %s UTC (now on the Pi: %s)" % (
-        ver, built.replace("T", " ").rstrip("Z"), (live + (" built " + time.strftime("%Y-%m-%d %H:%M", time.gmtime(live_build)) if live_build else "")) if live else "none"))
-    print("  %s  %.1f MB" % (os.path.basename(exe), os.path.getsize(exe) / 1e6))
-    print("  notes: " + (notes.replace("\n", "\n         ") or "-"))
+    latest = _manager_latest(ver, notes, sig, build_time, PUBLIC_SERVER, sha)
+    print("Publishing Sir Fallen Mod Manager %s to the Pi (now there: %s)" % (ver, live or "none"))
     if not confirm("Every installed manager will update itself to this. Go ahead? [y/N] ", args):
         die("nothing sent")
     if ssh("mkdir -p %s/blobs" % PI_MANAGER_DIR).returncode != 0:
@@ -868,7 +1310,6 @@ def cmd_publish_manager(args):
                         exe, "%s:%s/blobs/%s" % (PI, PI_MANAGER_DIR, sha)])
     if p.returncode != 0:
         die("sending the installer failed; the Pi still offers the previous version")
-    os.makedirs(DIST, exist_ok=True)
     out = os.path.join(DIST, "manager_latest.json")
     save_json(out, latest)
     p = subprocess.run(["scp", "-q"] + SSH_OPTS + [out, "%s:%s/latest.json.new" % (PI, PI_MANAGER_DIR)])
@@ -879,19 +1320,40 @@ def cmd_publish_manager(args):
 
 def cmd_status(_args):
     for mid in mod_ids():
-        man = load_json(os.path.join(MODS, mid, "manifest.json"))
+        man = raw_manifest(mid)
         built = latest_dist().get(mid)
-        print("%-16s source %-8s built %s" % (mid, man["version"], built[0] if built else "-"))
-    if os.path.exists(os.path.join(DIST, "index.json")):
-        idx = json.loads(load_json(os.path.join(DIST, "index.json"))["index"])
-        print("index.json: " + ", ".join("%s %s" % (m["id"], m["version"]) for m in idx["mods"]))
+        print("%-18s v%d source %-8s built %s" % (mid, L.manifest_version(man), man["version"], built[0] if built else "-"))
+    p = os.path.join(PUB_MODS, "index-v2.json")
+    if os.path.exists(p):
+        idx = json.loads(load_json(p)["index"])
+        print("index-v2.json seq %s: %s" % (idx.get("seq"), ", ".join("%s %s" % (m["id"], m["version"]) for m in idx["mods"]) or "-"))
 
 
 # ---------------------------------------------------------------------------
-# devprep / devreport: test the loader and mods without the manager
+# vendor-scanner (SPEC 11.1; Wave 3 runs it)
+# ---------------------------------------------------------------------------
+
+def cmd_vendor_scanner(_args):
+    src = os.path.join(INDEX_REPO, "scanner")
+    files = ["sfscan.py", "rules.json"]
+    for f in files:
+        if not os.path.isfile(os.path.join(src, f)):
+            die("no %s in %s (set SF_INDEX_REPO)" % (f, src))
+    dest = os.path.join(HERE, "sfscan")
+    lines = ["Vendored by `sfmod vendor-scanner`. Don't edit here: change the canonical copy.",
+             "source: %s" % src, "commit: %s" % (git_out(INDEX_REPO, "rev-parse", "HEAD") or "?")]
+    for f in files:
+        copy_file(os.path.join(src, f), os.path.join(dest, f))
+        lines.append("%s sha256 %s" % (f, sha256_file(os.path.join(dest, f))))
+    write(os.path.join(dest, "VENDORED.txt"), "\n".join(lines) + "\n")
+    print("Vendored the scanner into tools/sfscan/ (" + lines[2] + ")")
+
+
+# ---------------------------------------------------------------------------
+# devprep / devreport: the loader's input files without the manager
 # ---------------------------------------------------------------------------
 # Mirrors sf-mod-manager/src/core/overridecfg.ts (autoloadPlan / overrideCfg);
-# keep the two in step.
+# keep the two in step. devprep never starts the game.
 
 VANILLA_AUTOLOADS = [
     ("Utils", "res://singletons/utils.gd"), ("Events", "res://singletons/Events.gd"),
@@ -911,87 +1373,71 @@ VANILLA_AUTOLOADS = [
 DEVPLAY = os.path.join(DIST, "devplay")
 
 
-def dev_order(ids):
-    mans = {i: load_json(os.path.join(MODS, i, "manifest.json")) for i in mod_ids()}
-    want, order, state = ["core"] + [i for i in ids if i != "core"], [], {}
-
-    def visit(i, path):
-        if i not in mans:
-            die("no mod %s (needed by %s)" % (i, " -> ".join(path) or "you"))
-        if state.get(i) == 2:
-            return
-        if state.get(i) == 1:
-            die("circular dependency: " + " -> ".join(path + [i]))
-        state[i] = 1
-        for d in sorted(mans[i].get("requires", {})):
-            visit(d, path + [i])
-        state[i] = 2
-        order.append(mans[i])
-    for i in want:
-        visit(i, [])
-    for m in order:
-        for c in m.get("conflicts", []):
-            if any(o["id"] == c for o in order):
-                die("%s conflicts with %s" % (m["id"], c))
-    return order
+def user_dir():
+    if EDITION not in USER_DIRS:
+        die("SF_EDITION is next or live")
+    return USER_DIRS[EDITION]
 
 
 def override_cfg(profile, order):
-    vanilla_names = {n for n, _ in VANILLA_AUTOLOADS}
-    early, late, ext_for = [], {}, {}
-    for m in order:
-        for e in m.get("extensions", []):
-            if e.get("autoload"):
-                ext_for[e["autoload"]] = e["script"]
-        for a in m.get("autoloads", []):
-            if a["name"] in vanilla_names or a["name"] == "SFBoot":
-                die("%s declares autoload %s, which is the game's or the loader's" % (m["id"], a["name"]))
-            if a.get("early"):
-                early.append((a["name"], a["path"]))
-            else:
-                prev = late.get(a["name"])
-                if prev and not a.get("stub"):
-                    del late[a["name"]]
-                if not prev or not a.get("stub"):
-                    late[a["name"]] = (a["name"], a["path"])
-    plan = [("SFBoot", "res://sfboot/boot.gd")] + early
-    plan += [(n, ext_for.get(n, p)) for n, p in VANILLA_AUTOLOADS] + list(late.values())
-    lines = ["; Written by sfmod devprep for %s. Rewritten each time." % profile, "",
-             "[application]", "", "config/use_custom_user_dir=true", 'config/custom_user_dir_name="SirFallenModded"', "",
-             "[debug]", "", "file_logging/enable_file_logging=true", "file_logging/enable_file_logging.pc=true", "",
-             "[autoload]", ""]
-    lines += ["%s=null" % n for n, _ in VANILLA_AUTOLOADS] + [""]
-    lines += ['%s="*%s"' % (n, p) for n, p in plan] + [""]
-    return "\n".join(lines), [n for n, _ in plan]
+    """(override.cfg text, planned autoload names) for code mods in load order."""
+    try:
+        plan = L.autoload_plan(order, VANILLA_AUTOLOADS)
+    except L.PlanError as e:
+        die(str(e))
+    text = L.override_cfg_text("; Written by sfmod devprep for %s. Rewritten each time." % profile,
+                               plan, VANILLA_AUTOLOADS, user_dir())
+    return text, [n for n, _ in plan]
 
 
 def cmd_devprep(args):
-    """devprep [mod ...]: dist/devplay/ = override.cfg, sf_launch.json, sfboot/, mods/ (built zips)."""
-    order = dev_order(args)
-    built = latest_dist()
-    os.makedirs(os.path.join(DEVPLAY, "mods"), exist_ok=True)
-    for f in os.listdir(os.path.join(DEVPLAY, "mods")):
-        os.remove(os.path.join(DEVPLAY, "mods", f))
-    mods = []
+    """devprep [mod ...]: dist/devplay/ = override.cfg, sf_launch.json (v2), sfboot/*.gd, mods/ (built zips)."""
+    all_ids = mod_ids()
+    chosen, missing = _closure(args, all_ids)
+    if missing:
+        die("no mod " + ", ".join(missing))
+    mans = {i: L.normalize(raw_manifest(i)) for i in chosen}
+    code = [mans[i] for i in chosen if mans[i]["type"] == "code"]
+    packs = [mans[i] for i in args if i in mans and mans[i]["type"] == "pack"]
+    try:
+        order = L.load_order(code)
+    except L.OrderError as e:
+        die(str(e))
+    on = {m["id"] for m in order}
     for m in order:
+        for c in m["conflicts"]:
+            if c in on:
+                die("%s conflicts with %s" % (m["id"], c))
+    built = latest_dist()
+    mods_dir = os.path.join(DEVPLAY, "mods")
+    os.makedirs(guard_write(mods_dir), exist_ok=True)
+    for f in os.listdir(mods_dir):
+        remove(os.path.join(mods_dir, f))
+    entries = []
+    for m in order + packs:
         b = built.get(m["id"])
         if not b or b[0] != m["version"]:
             die("%s %s isn't built; run `sfmod build %s`" % (m["id"], m["version"], m["id"]))
         name = os.path.basename(b[1])
-        shutil.copy2(b[1], os.path.join(DEVPLAY, "mods", name))
-        mods.append({"id": m["id"], "version": m["version"], "zip": "mods/" + name, "sha256": sha256_file(b[1])})
-    os.makedirs(os.path.join(DEVPLAY, "sfboot"), exist_ok=True)
-    shutil.copy2(os.path.join(SDK, "loader", "sfboot", "boot.gd"), os.path.join(DEVPLAY, "sfboot", "boot.gd"))
-    profile = "devplay: " + ", ".join(m["id"] for m in order)
+        copy_file(b[1], os.path.join(mods_dir, name))
+        entries.append({"id": m["id"], "version": m["version"], "type": m["type"],
+                        "source": "builtin" if m["id"] == "core" else "dev",
+                        "zip": "mods/" + name, "sha256": sha256_file(b[1])})
+    boot_dir = os.path.join(SDK, "loader", "sfboot")
+    for f in sorted(os.listdir(boot_dir)):
+        if f.endswith(".gd"):
+            copy_file(os.path.join(boot_dir, f), os.path.join(DEVPLAY, "sfboot", f))
+    profile = "devplay: " + ", ".join(e["id"] for e in entries)
     cfg, planned = override_cfg(profile, order)
     write(os.path.join(DEVPLAY, "override.cfg"), cfg)
     save_json(os.path.join(DEVPLAY, "sf_launch.json"), {
-        "format": 1, "profile": profile, "mods": mods, "configs": {}, "report": "", "planned_autoloads": planned})
-    for f in ("sf_report.json",):
-        p = os.path.join(DEVPLAY, f)
-        if os.path.exists(p):
-            os.remove(p)
-    print("dist/devplay ready: " + ", ".join("%s %s" % (m["id"], m["version"]) for m in order))
+        "format": 2, "profile": profile, "edition": EDITION, "user_dir": user_dir(), "game_build": "",
+        "server": LOCAL_SERVER if EDITION == "next" else PUBLIC_SERVER,
+        "mods": entries, "configs": {}, "report": "", "planned_autoloads": planned})
+    p = os.path.join(DEVPLAY, "sf_report.json")
+    if os.path.exists(p):
+        remove(p)
+    print("dist/devplay ready (%s edition, %s): %s" % (EDITION, user_dir(), ", ".join("%s %s" % (e["id"], e["version"]) for e in entries)))
 
 
 def cmd_devreport(_args):
@@ -1001,22 +1447,32 @@ def cmd_devreport(_args):
     r = load_json(p)
     launch = load_json(os.path.join(DEVPLAY, "sf_launch.json"), {})
     ok = lambda b: "PASS" if b else "FAIL"  # noqa: E731
+    want_dir = str(launch.get("user_dir") or user_dir())
     print("%-44s %s" % ("Loader finished", ok(r.get("boot") == "ok" and not r.get("fail"))))
     if r.get("fail"):
         print("    " + r["fail"].replace("\n", "\n    "))
     print("%-44s %s" % ("Loader ran first", ok(r.get("boot_first"))))
-    print("%-44s %s  %s" % ("Modded save folder", ok(str(r.get("user_dir", "")).endswith("SirFallenModded")), r.get("user_dir")))
+    print("%-44s %s  %s" % ("Modded save folder (%s)" % want_dir, ok(str(r.get("user_dir", "")).replace("\\", "/").endswith("/" + want_dir)), r.get("user_dir")))
     print("%-44s %s  %s" % ("Mods mounted", ok(len(r.get("mods", [])) == len(launch.get("mods", []))),
                             ", ".join("%s %s" % (m["id"], m["version"]) for m in r.get("mods", []))))
     print("%-44s %s  %d methods" % ("Steam gate installed", ok(r.get("gate_took_over_path")), len(r.get("gated", []))))
     print("%-44s %s  %d" % ("Extensions installed", ok(not r.get("extension_failures")), len(r.get("extensions", []))))
     for f in r.get("extension_failures", []):
         print("    - %s %s: %s" % (f["mod"], f["script"], f["why"]))
+    for t, links in sorted((r.get("chains") or {}).items()):
+        if len(links) > 1:
+            print("    chain %s: %s" % (t, " -> ".join(x["mod"] for x in links)))
+    for f in (r.get("overlaps") or {}).get("findings", []):
+        print("    [%s] %s" % (f["severity"], f["text"]))
     a = r.get("after_startup") or {}
     print("%-44s %s" % ("Core reported after startup", ok(bool(a))))
     if a:
         print("%-44s %s" % ("GlobalSteam runs through the gate", ok(a.get("global_steam_uses_gate"))))
         print("%-44s %s  id %s" % ("Steam connected", ok(a.get("steam_running")), a.get("steam_id")))
+        for mid, hooks in sorted((a.get("registrations") or {}).items()):
+            print("    %s registered: %s" % (mid, ", ".join(hooks)))
+        for w in a.get("warnings") or []:
+            print("    ~ " + w)
     planned = set(launch.get("planned_autoloads", []))
     extra = [x["name"] for x in r.get("autoloads", []) if x["name"] not in planned]
     if extra:
@@ -1032,9 +1488,10 @@ def cmd_devreport(_args):
 
 
 COMMANDS = {
-    "convert": cmd_convert, "sync": cmd_sync, "check": cmd_check, "build": cmd_build,
-    "keygen": cmd_keygen, "index": cmd_index, "publish": cmd_publish, "publish-manager": cmd_publish_manager, "status": cmd_status,
-    "devprep": cmd_devprep, "devreport": cmd_devreport,
+    "convert": cmd_convert, "sync": cmd_sync, "check": cmd_check, "build": cmd_build, "order": cmd_order,
+    "keygen": cmd_keygen, "index": cmd_index, "publish": cmd_publish, "publish-manager": cmd_publish_manager,
+    "status": cmd_status, "devprep": cmd_devprep, "devreport": cmd_devreport,
+    "vendor-scanner": cmd_vendor_scanner, "pack": cmd_pack, "pack-template": cmd_pack_template,
 }
 
 if __name__ == "__main__":
