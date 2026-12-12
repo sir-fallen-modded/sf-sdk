@@ -184,8 +184,9 @@ a backstop. Mods reach boards through `SFCore.register_board_provider`.
 - `index` signs into `public/_local_publish/mods/` (`index-v2.json` and v1
   `index.json`). `publish` copies the blobs there. The Pi only with
   `--target pi` and `SF_ALLOW_PI=1`, and only Frogorian does that.
-- `check` runs the scanner from `sf-mods-index/scanner` (or the vendored
-  `tools/sfscan`). Scanner errors are only warnings for v1 manifests and for Core
+- `check` runs the scanner from `sf-mods-index/scanner` when it is next door,
+  else the copy in `tools/sfscan` (`sfmod vendor-scanner` copies the committed
+  files and records the commit and sha256s in `VENDORED.txt`). Scanner errors are only warnings for v1 manifests and for Core
   (Core's `scan_allow.json` is Frogorian's own list).
 
 ## Three copies of the game's code

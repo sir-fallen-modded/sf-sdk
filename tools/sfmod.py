@@ -684,12 +684,22 @@ def git_out(repo, *args):
 _SCANNER = []
 
 
+SCANNER_FILES = ("sfscan.py", "rules.json")
+VENDORED_SCANNER = os.path.join(HERE, "sfscan")
+
+
+def scanner_dirs():
+    """Where check looks for the scanner, in order: the index repo next door
+    (the canonical copy), then the copy vendored into tools/sfscan."""
+    return [os.path.join(INDEX_REPO, "scanner"), VENDORED_SCANNER]
+
+
 def scanner():
     """The sfscan module, or None ("scanner not available")."""
     if _SCANNER:
         return _SCANNER[0]
     mod = None
-    for d in (os.path.join(HERE, "sfscan"), os.path.join(INDEX_REPO, "scanner")):
+    for d in scanner_dirs():
         if os.path.isfile(os.path.join(d, "sfscan.py")):
             sys.path.insert(0, d)
             try:
@@ -1344,20 +1354,69 @@ def cmd_status(_args):
 # vendor-scanner (SPEC 11.1; Wave 3 runs it)
 # ---------------------------------------------------------------------------
 
-def cmd_vendor_scanner(_args):
-    src = os.path.join(INDEX_REPO, "scanner")
-    files = ["sfscan.py", "rules.json"]
-    for f in files:
-        if not os.path.isfile(os.path.join(src, f)):
-            die("no %s in %s (set SF_INDEX_REPO)" % (f, src))
-    dest = os.path.join(HERE, "sfscan")
-    lines = ["Vendored by `sfmod vendor-scanner`. Don't edit here: change the canonical copy.",
-             "source: %s" % src, "commit: %s" % (git_out(INDEX_REPO, "rev-parse", "HEAD") or "?")]
-    for f in files:
-        copy_file(os.path.join(src, f), os.path.join(dest, f))
-        lines.append("%s sha256 %s" % (f, sha256_file(os.path.join(dest, f))))
-    write(os.path.join(dest, "VENDORED.txt"), "\n".join(lines) + "\n")
-    print("Vendored the scanner into tools/sfscan/ (" + lines[2] + ")")
+def scanner_source(name):
+    """Bytes of sf-mods-index/scanner/<name> as committed (HEAD), or the file
+    itself when the index isn't a git repo. Committed, so another person's
+    unfinished edits in the index never get vendored."""
+    rel = "scanner/" + name
+    if git_out(INDEX_REPO, "rev-parse", "--is-inside-work-tree") == "true":
+        p = subprocess.run(["git", "-C", INDEX_REPO, "show", "HEAD:" + rel], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if p.returncode == 0:
+            return p.stdout
+        return None
+    path = os.path.join(INDEX_REPO, rel)
+    if os.path.isfile(path):
+        with open(path, "rb") as f:
+            return f.read()
+    return None
+
+
+def vendored_hashes():
+    """{file: sha256} recorded in tools/sfscan/VENDORED.txt."""
+    out = {}
+    p = os.path.join(VENDORED_SCANNER, "VENDORED.txt")
+    if os.path.isfile(p):
+        for ln in read(p).splitlines():
+            m = re.match(r"^(\S+) sha256 ([0-9a-f]{64})$", ln)
+            if m:
+                out[m.group(1)] = m.group(2)
+    return out
+
+
+def cmd_vendor_scanner(args):
+    """vendor-scanner [--check]: copy sf-mods-index/scanner (sfscan.py, rules.json,
+    as committed) into tools/sfscan with VENDORED.txt (source commit, sha256s).
+    --check: only say whether the vendored copy matches the source."""
+    src = {}
+    for f in SCANNER_FILES:
+        data = scanner_source(f)
+        if data is None:
+            die("no committed scanner/%s in %s (set SF_INDEX_REPO)" % (f, INDEX_REPO))
+        src[f] = data
+    commit = git_out(INDEX_REPO, "rev-parse", "HEAD") or "?"
+    hashes = {f: hashlib.sha256(d).hexdigest() for f, d in src.items()}
+    same = vendored_hashes() == hashes and all(
+        os.path.isfile(os.path.join(VENDORED_SCANNER, f)) and sha256_file(os.path.join(VENDORED_SCANNER, f)) == h
+        for f, h in hashes.items())
+    if "--check" in args:
+        if not same:
+            die("tools/sfscan differs from sf-mods-index/scanner at %s: run `sfmod vendor-scanner`" % commit[:12])
+        print("tools/sfscan matches sf-mods-index/scanner (%s)." % commit[:12])
+        return
+    dirty = git_out(INDEX_REPO, "status", "--porcelain", "--", "scanner")
+    for f, data in src.items():
+        dest = guard_write(os.path.join(VENDORED_SCANNER, f))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "wb") as fh:
+            fh.write(data)
+    lines = ["Vendored by `sfmod vendor-scanner`. Don't edit here: change sf-mods-index/scanner,",
+             "commit it there, then run `sfmod vendor-scanner` again.",
+             "source: sf-mods-index/scanner", "commit: %s" % commit]
+    lines += ["%s sha256 %s" % (f, hashes[f]) for f in SCANNER_FILES]
+    write(os.path.join(VENDORED_SCANNER, "VENDORED.txt"), "\n".join(lines) + "\n")
+    print("Vendored the scanner into tools/sfscan/ from commit %s" % commit[:12])
+    if dirty:
+        print("  (sf-mods-index/scanner has uncommitted changes; those were NOT vendored)")
 
 
 # ---------------------------------------------------------------------------

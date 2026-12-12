@@ -1,0 +1,6 @@
+Vendored by `sfmod vendor-scanner`. Don't edit here: change sf-mods-index/scanner,
+commit it there, then run `sfmod vendor-scanner` again.
+source: sf-mods-index/scanner
+commit: c06f7d24321848d74e8f53b51192089e6d7043d0
+sfscan.py sha256 90efd76d8fe45a7cfa0572450bbd0a3af302b7c598e3be65144c185884548a45
+rules.json sha256 2efdda52dcd18d446b07b51d71a05fe25bccc84af63ec62ba6f467ecb2f61a27
