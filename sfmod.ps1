@@ -1,5 +1,5 @@
-# Sir Fallen mod SDK tool. Runs tools/sfmod.py in WSL (Python, OpenSSL, rsync and
-# the Pi's SSH setup live there, as for the level editor's release tool).
-#   .\sfmod.ps1 convert | sync | check | build [mod|all] | keygen | index | publish | status
+# Sir Fallen mod SDK tool. Runs tools/sfmod.py in WSL (Python and OpenSSL live there).
+#   .\sfmod.ps1 convert | sync | check [--json] | order | build [mod|all] | keygen | index | publish | devprep | status
+# Everything stays in this workspace: publish writes ..\_local_publish (no network).
 $here = (wsl.exe wslpath -a ($PSScriptRoot -replace '\\', '/')).Trim()
 wsl.exe -e python3 "$here/tools/sfmod.py" @args

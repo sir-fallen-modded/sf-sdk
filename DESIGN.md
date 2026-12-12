@@ -1,180 +1,209 @@
-# Design: mods in the Steam copy of Sir Fallen
+# Design: mods in the Steam copy of Sir Fallen (public version)
 
-This supersedes the file-replacement design in the December 2026 plan. The Steam
-build changed underneath that plan: since 25 Sep 2026 (build 25522898) it is
-**Godot 4.7.0 with an encrypted pack**. Mods can't ship whole replacements of
-game scripts written against the August source; nobody can see whether the
-September game changed those files.
+The Steam build (since 25 Sep 2026, build 25522898) is **Godot 4.7.0 with an
+encrypted pack**. Mods can't ship whole copies of game scripts. They change the
+game by **extending** its scripts, and by hooking into **Sir Fallen Core**.
+
+The shared formats are in [../SPEC.md](../SPEC.md). This file says how the
+pieces work and why. Test steps: [TEST_PLAN.md](TEST_PLAN.md).
 
 ## How a modded launch works
 
 ```
-Mod Manager (Tauri)                         %LOCALAPPDATA%\SirFallenMods\
-  Play ─► copies sir_fallen.exe + DLLs ───► runtime\<buildid>\sir_fallen.exe     (Steam folder: read only)
-          writes override.cfg, sf_launch.json, sfboot\boot.gd
+Mod Manager (Tauri)                       %LOCALAPPDATA%\SirFallenModsNext\   (SirFallenMods at launch)
+  Play ─► copies sir_fallen.exe + DLLs ─► runtime\<buildid>\sir_fallen.exe   (Steam folder: read only)
+          writes override.cfg, sf_launch.json (format 2), sfboot\*.gd
           starts runtime\<buildid>\sir_fallen.exe ++ --sf-launch=...
 
 Godot startup (override.cfg next to the exe):
-  user dir = SirFallenModded · file logging · autoloads: SFBoot, SFCore, <game's, some pointed at Core's extensions>, <mods'>
+  user dir = SirFallenModdedNext (next edition) or SirFallenModded (live)
+  autoloads: SFBoot, SFCore, <game's, some pointed at the top link of their chain>, <mods'>
 
-SFBoot._init (before any game script):
-  safety: modded save folder in use + nothing of the game loaded yet, else stop
-  mount mod zips (sha256 from the launch file) · read sfmods/<id>/manifest.json
-  Steam gate: generated from steam.gd's live method list → take_over_path
-  extensions: compile all, take_over_path in order, drift report, chain check
-  → sf_report.json (read by the manager to learn new game autoloads; `sfmod devreport` shows it all)
+SFBoot._init (before any game script runs):
+  1. read sf_launch.json, then check the save folder it names is the one in use
+  2. list each mod zip, check its sha256, mount it, read its manifest
+  3. check the mods together (API level, claims, replaced functions)
+  4. Steam gate on top of the game's steam.gd
+  5. chain the mods' extensions, game script by game script
+  6. resource packs (sfboot/packs.gd)
+  → sf_report.json (the manager reads it; `sfmod devreport` prints it)
 ```
 
 ## Pieces
 
 | Piece | Where | What |
 |---|---|---|
-| Bootstrap | `loader/sfboot/boot.gd` | Ships inside the manager (`npm run sync-sdk`). Safety, mounting, gate, extensions, report |
-| Core | `mods/core` | Always on. Ships inside the manager next to the bootstrap (`npm run sync-sdk` takes the newest `dist/core-x.y.z.zip`); never in the Pi's mod list, never added from a file. A Core fix goes out as a manager update. The fork's changes to game scripts as **extensions** (`res/sfmods/core/ext/`, generated), the hand-written Steam extension (`hand/`), `SFCore` (flags, board providers, assisted-run tracking), the pause menu's Mods pages (`mods_menu.gd`: what each active mod does and its keys, from the manifests' `help`), stand-ins for TASManager/PracticeMode |
-| Feature mods | `mods/<id>` | Add files and autoloads, set flags. Never extend game scripts |
-| SDK tool | `tools/sfmod.py` | convert, sync, check, build, keygen, index, publish, publish-manager, devprep, devreport |
-| Manager | `../sf-mod-manager` | Tauri 2 + TypeScript; logic in `src/core` (tested), Rust only does I/O |
-| Server | `../sir-fallen-level-editor/level_server/server.py` | `/api/mods/index`, `/api/mods/blob/<sha>`, `/api/manager/latest` |
+| Loader | `loader/sfboot/boot.gd` | Ships inside the manager. Safety, mounting, gate, chains, report |
+| Packs | `loader/sfboot/packs.gd` | Resource packs (area E). boot.gd calls it only when a pack is on |
+| Core | `../mods/core` | Always on, ships inside the manager. The SF API (`sf_core.gd`), the fork's game-script changes as links (`ext/`, generated), the Bhop Fix, the paid-DLC guard, the Mods pages, leaderboard routing |
+| Mods | `../mods/<id>` | One git repo each. Files, autoloads, links on game scripts, SF API registrations |
+| SDK tool | `tools/sfmod.py` (+ `sfmodlib.py`) | convert, sync, check, order, build, keygen, index, publish, devprep, devreport |
+| Tests | `tests/` | `python3 -m unittest discover -s tests` in WSL |
 
-## Why extensions, and why only Core extends
+## Manifests
 
-- **What an extension is:** a script `extends "res://player/player.gd"` that
-  overrides only the functions the fork changed. Everything else is the live
-  game's own code.
-- **Where the overrides come from:** `sfmod convert` diffs the fork against the
-  3.000.007 decompile (`sir-fallen-multiplayer`) per function. It writes the
-  extensions, applying `tools/convert_rules.json`.
-- **Scene scripts (player, levels, items, menus, steam):** installed with
-  `take_over_path`, so scenes loaded later get the extension. Parents go first
-  (`level_base` before `level`); the bootstrap checks the chains.
-- **Scripts with a `class_name` (`level_base.gd`/`LevelBase`, `level.gd`/`Level`)
-  are fully replaced, not extended.** In the game's Godot build, taking over a
-  `class_name` script's path breaks every script compiled later that inherits
-  from it (mod-poc lab, 2026-12-06). Core ships
-  `levels/level_base.gd` and `levels/level.gd` as text at the game's own paths,
-  plus a `.remap` for each that points the path at itself. Godot checks a
-  class name against the path the code was loaded from, and follows a `.remap`
-  only once. The files are the game's current scripts with the fork's changes,
-  made by `convert` (`replace_targets`). There's no drift check for them; after
-  a game update, re-run convert on a fresh decompile.
-- **`steam.gd` (`Steam_Client`):** nothing inherits from it, so it is still
-  extended. Core's extension is compiled first, the gate is generated on top of
-  it, and only the gate takes over the path. Core's two upload overrides block
-  themselves.
-- **Autoload scripts (Utils, Stats, Comms, DevConsole):** override.cfg points
-  the autoload at the extension instead. Then `Stats.dev_mode` and other members
-  the fork added still type-check in other scripts. GDScript checks
-  `Stats.x` against the autoload's own file, and the game's file doesn't have
-  `dev_mode`.
-- **Why one owner per file:** each game file has at most one extension, Core's.
-  Two mods overriding the same function would silently drop one change. So
-  per-mod behaviour is a Core **flag**:
-  - Bhop Fix sets `bhop_fix`;
-  - Unlock Everything sets `reset_unlocked` (platform reset from the start);
-  - TAS Tools sets `tas_keys` (the TAS hotkeys win over the game's ones).
-- **Bigger per-mod behaviour lives in Core, behind a stub.** Uncapped FPS needs the
-  player's physics tick itself. Core's player extension splits the four movement
-  states at `move_and_slide()` (back to back they are the game's functions) and
-  hands the tick to Core's hand-written sub-tick engine (`sfmods/core/subtick.gd`)
-  while `SFUncappedFps.active()`. The mod only owns the setting and the tick rate.
-- **Stand-ins:** game scripts Core extends refer to `TASManager`,
-  `PracticeMode` and `SFUncappedFps`. When their mod is off, Core's stand-ins with
-  the same names answer "off" (for `SFUncappedFps`: the game's own 60).
-- **Settings rows from mods:** `SFCore.add_settings(page, obj, specs)` adds rows to
-  one of the game's settings pages (Core extends `menus/settings_page.gd`). They
-  read and write the mod's own object, not `Utils`, and the mod saves them.
-- **No `class_name` in mods:** the global class list is fixed at startup. TAS
-  Tools' three class names became `preload` consts.
+- Version 2 has `"manifest": 2`. Section 1 of the spec lists every field.
+- Version 1 (the friends test) still reads. The loader, the manager and sfmod
+  read it the same way: `tas_keys` becomes `reserved_actions`, `practice_keys`
+  becomes the claim `dev_console_key`, other flags are dropped and listed.
+- The only flag left is `hud_toggle`.
+- `sfmod build` adds three things to the zip's copy: `built` (the repo's last
+  commit date, so the same commit gives the same zip), `vanilla_methods` and
+  `depth` (both from the decompile).
 
-## Three copies of the game's code (since 2026-12-06)
+## Extensions: chains of links
 
-With the developer's permission the current Steam game (3.000.009) was
-decompiled into `../SIR FALLEN DECEMBER DECOMP`. `sfmod convert` now does a
-3-way merge per function, like git:
-- **base:** `sir-fallen-multiplayer` (3.000.007), what the fork started from;
-- **game:** the December decompile, what Steam runs now;
-- **fork:** `sir-fallen-level-editor`.
+A **link** is a mod's `.gd` file whose first line is `extends "<game script>"`.
+It defines only what it changes. Several mods may extend the same game script.
+Their links form a **chain**:
 
-A function only the fork changed takes the fork's version. One the game also
-changed is merged with `git merge-file`. Where both edited the same lines, the
-hand-merged version lives in `tools/resolved/`. `convert` writes any new
-overlaps to `tools/conflicts/` and stops.
+```
+game's moving_platform.gd ← Core's link ← Unlock Everything's link
+```
 
-The full replacements of `level_base.gd`/`level.gd` are built from the current
-files, so they no longer lose the developer's changes. After the next game
-update: decompile again, point `SF_VANILLA` at it (or replace the folder), run
-`convert`, and resolve whatever it lists.
+How the loader builds a chain:
+- Links go in load order. Core is always first, so Core's links are at the bottom.
+- Each link is compiled, checked to sit on the link below it, then it **takes
+  over the game script's path**. The next link's `extends "<path>"` then finds it.
+  Godot Mod Loader does the same in Godot 4.
+- A link's function that also exists further down must call `super()`, unless
+  the manifest lists it in `replaces`. Later links run first; `super()` goes down
+  to Core and then the game.
+- Names a link adds start with `<mod id>_`, so two mods can't clash.
+
+Order of the chains:
+- **Autoload scripts first** (Utils, Stats, Comms, DevConsole). Every lower link
+  of every autoload, then each autoload's top link. Any script that names
+  `Stats` makes Godot compile the Stats autoload's script. That has to find
+  the whole chain under it.
+- The **top link of an autoload chain keeps its own path**. override.cfg points
+  the autoload at it, so members Core adds (`Stats.dev_mode`) type-check.
+- **Then the other game scripts, parents before children.** A script's depth comes from the
+  decompile (`depth`, written by `sfmod build`). Reading it from the live game
+  would compile the script, and its parent, too early. A zip without depth
+  hints (a dev folder the manager zipped) keeps manifest order.
+- After all chains: a child script must sit on its parent's **top** link. If not,
+  the game stops with "loaded before the parent's extension".
+
+Refused before anything compiles:
+- extending a `class_name` script (it breaks every script that inherits from it
+  in this Godot build). Core replaces `level_base.gd` and `level.gd` whole
+  instead, and puts the hooks mods need into them;
+- extending `steam.gd` (Core only);
+- two mods replacing one function, or a mod replacing a function Core protects
+  (`protected` in Core's manifest: the Bhop Fix functions);
+- two mods claiming one thing, two mods adding one autoload.
+
+Fallback if chaining two links fails in Frogorian's test (SPEC 2.1): rewrite the
+`extends` line of every link above the first to the link below it, and load
+links with `CACHE_MODE_IGNORE`. A plan, not code.
+
+## The overlap report
+
+One format, three writers: the manager (before Play), the loader (at boot, from
+the scripts' real functions) and `sfmod check` (offline, all mods together). It
+lists each chain and who changes which function, plus findings:
+- info: two mods change one function and both run (`shared`);
+- warn: a mod's replace hides another's change, a function overrides without
+  being declared, a declared override doesn't call `super()`;
+- error: the refusals above. The manager blocks Play; the loader stops.
+
+## Core's SF API (`SFCore`, sf_api 2)
+
+Mods register from their own autoload's `_ready()`. Every call takes the mod id
+first, so the report says who registered what (`registrations`). Highest
+priority is asked first; ties go by load order.
+
+- **Events**: `scene_changed`, `save_ready`, `level_loaded`, `player_respawned`,
+  `before_player_tick`, `after_player_tick`, `pause_menu_opened`,
+  `hud_visibility_changed`, `exclusive_changed`, `stop_modes_requested`.
+- **Input** (TAS): an input provider answers the player's input reads. Order in
+  the player: provider, then the tick owner, then the keyboard.
+- **Player tick** (Uncapped FPS): one mod may own the player's physics tick. It
+  needs `claims: ["player_tick"]`.
+- **Modes** (TAS, Practice): make runs assisted, own the keyboard, can force the
+  modded HUD on or block H. `stop_modes()` turns them off.
+- **Pause buttons, respawn handlers, settings rows, exclusive screens, boards.**
+- **Claims and reserved actions**: `dev_console_key` (the ` key) and
+  `player_tick`. Reserved actions lose their keys after every bind pass.
+
+Core's own game-script changes call the API instead of naming a mod. They are
+generated: change `tools/convert_rules.json` and run `sfmod convert`. Never edit
+`mods/core/res/sfmods/core/ext/` or the level replacements by hand.
+
+**Mods made for sf_api 1** don't register. While one is on, Core's
+`v1_bridge.gd` registers it for it (TAS, Practice, Uncapped FPS with Core's
+`subtick.gd`, the Level Editor's pause button). The three stub autoloads
+(`TASManager`, `PracticeMode`, `SFUncappedFps`) stay until Wave 2 moves the
+mods. Then the stubs, `subtick.gd` and the bridge go.
+
+## Always on in Core
+
+- **Bhop Fix.** A quick jump tap is always cut short, even when the press and
+  release land in the same frame. No mod, no flag. The old `bhop_fix` id is retired.
+- **Paid-DLC guard.** On every scene change and before `level_loaded`, Core puts
+  `phoenix_dlc`, `items.dlc_door` and `armors.gold` back to what Steam says this
+  account owns. Mods can't extend `steam.gd`, so they can't fake the answer.
+  (Whether `armors.gold` belongs in it is Frogorian's call: `GUARD_GOLD_ARMOUR`.)
 
 ## Steam
 
-The gate sits directly on the game's `steam.gd`, under every mod. These calls are
-blocked; each block is logged and counted:
-- achievements and stat writes;
-- all score uploads (`upload_*`, `submit_*`), ghost uploads and file shares;
-- lobbies and `auto_online_connect`.
-
-These keep working: leaderboard **reads**, names, the overlay, presence and
-screenshots.
-
-`find_leaderboard` is **find-or-create** on Steam, so modded boards must never
-reach it:
-- Core's Steam extension answers any `custom…` board itself, and hands boards a
-  mod claims to that mod's provider;
-- the gate also refuses `custom…` names, as a backstop.
-
-Where claimed boards go:
-- level editor boards: the Pi, or this PC;
-- Extra Levels boards: this PC (`SFCore.claim_local_boards`).
-
-A shared-level time is not posted if TAS, practice or dev mode was on at any
-point since the level loaded (`SFCore.run_assisted()`).
-
-Not covered: a *direct* `Steam.xxx()` write that the September build might have
-added outside `GlobalSteam`. In 3.000.007 there are none, apart from
-sir_procedural's seed boards. The test plan has you check the Steam leaderboards
-after modded runs.
+The gate sits directly on the game's `steam.gd`, under everything. Blocked (and
+logged): achievements and stat writes, every score and ghost upload, file shares,
+lobbies, `auto_online_connect`. Still working: leaderboard reads, names, the
+overlay, presence, screenshots. `find_leaderboard` is find-or-create on Steam:
+Core's Steam link answers `custom…` boards itself, and the gate refuses them as
+a backstop. Mods reach boards through `SFCore.register_board_provider`.
 
 ## Saves
 
-- Modded play saves only in `%APPDATA%\SirFallenModded`. That folder is made once
-  from a copy of the Steam save and backed up before every Play.
-- If Godot ever starts with another user dir, the bootstrap stops the game.
-- The manager's Rust also refuses any write outside `SirFallenMods` and
-  `SirFallenModded`.
+- Modded play saves only in the modded folder: `%APPDATA%\SirFallenModdedNext`
+  in this workspace, `%APPDATA%\SirFallenModded` at launch.
+- The loader reads the launch file first, then stops the game if Godot uses any
+  other folder. Format 1 launch files mean `SirFallenModded`.
 
-## Steam updates
+## Zips
 
-- The manager keeps one runtime folder per Steam build (`keepBuilds`). If the
-  mods' `game_builds` don't include the new build, it keeps launching the old
-  exe, which still connects to Steam.
-- To move Core up:
-  - get the current scripts from the developer (best), or read the drift report;
-  - adjust the rules, run `convert`, bump the version and set `game_builds`.
+- Before mounting a zip the loader lists it: no `..`, no absolute paths, no
+  native libraries or programs (`.dll .so .dylib .gdextension .gdnlib .pck .exe
+  .bat .cmd .ps1 .sh`), no files under `sfboot/`. A resource pack may only hold
+  pictures, sounds and fonts.
+- `sfmod build` zips are reproducible: fixed timestamps, sorted entries,
+  `built` from the commit date. Files starting with `.` (except
+  `.godot/imported/`) and `*.uid` files are left out.
 
-## Decisions for Frogorian and the developer
+## The SDK tool in the workspace
 
-- **Current scripts:** Core's overridden functions are the August versions. Ask
-  the developer for the current scripts (or for them to run `sfmod convert`
-  against them). Don't extract the pack key.
-- **Paid DLC:** Unlock Everything leaves out `phoenix_dlc` and `dlc_door`.
-  Unlocking paid DLC in the Steam copy is for the developer to say.
-- **Steam's view:** a launch outside Steam still counts as playing Sir Fallen
-  (Steam id, overlay). Check that the developer is fine with presence showing
-  while modded.
+- Mods live in `public/mods/<id>`, each its own repo. The originals (the
+  friends-test SDK, the decompile, the forks) are only read: `SF_BASE`,
+  `SF_VANILLA`, `SF_FORK`. Every write goes through one guard: inside the
+  workspace, never in an original.
+- Keys in `sf-sdk/keys/` are test keys (`sfmod keygen`).
+- `index` signs into `public/_local_publish/mods/` (`index-v2.json` and v1
+  `index.json`). `publish` copies the blobs there. The Pi only with
+  `--target pi` and `SF_ALLOW_PI=1`, and only Frogorian does that.
+- `check` runs the scanner from `sf-mods-index/scanner` (or the vendored
+  `tools/sfscan`). Scanner errors are only warnings for v1 manifests and for Core
+  (Core's `scan_allow.json` is Frogorian's own list).
+
+## Three copies of the game's code
+
+`sfmod convert` does a 3-way merge per function, like git:
+- **base:** `sir-fallen-multiplayer` (3.000.007), what the fork started from;
+- **game:** `SIR FALLEN DECEMBER DECOMP`, what Steam runs now;
+- **fork:** `sir-fallen-level-editor`.
+
+A function only the fork changed takes the fork's version. One both changed is
+merged with `git merge-file`; hand merges live in `tools/resolved/`. New
+overlaps go to `tools/conflicts/` and convert stops. After a game update:
+decompile again, point `SF_VANILLA` at it, run `convert`, resolve what it lists.
 
 ## Old levels and moved game files
 
-Levels saved before the game moved a file still point at the old path, for
-example everything from the standalone level editor (August, 3.000.007).
-- **Moved game files** get a `.remap` in Core at the old path. Only use this for scripts without `class_name`.
-  - Godot follows only ONE remap per load, and the game ships its scripts compiled (`x.gdc`, behind its own `x.gd.remap`). So point straight at the `.gdc`, not the new `.gd`: the `.gd` one loads nothing ("File not found").
-  - `res://levels/challenges/challenge.gd` → `res://levels/sub_levels/challenge.gdc`
-    (`mods/core/res/levels/challenges/challenge.gd.remap`, hand-made; same uid).
-- **Scripts that only the fork had**, which saved levels use as their root,
-  ship in the Level Editor mod at their old path.
-  - `levels/upside_down/upside_down_tower.gd`, for "Titan Tower: Upside Down"
-    (the dropped Extra Levels).
-
-To find more: list the `res://` paths in the saved levels
-(`%APPDATA%\SirFallenModded\le_levels`, `le_cache`) that the current game
-doesn't have.
+Levels saved before the game moved a file still point at the old path.
+- Moved game files get a `.remap` in Core at the old path, pointing straight at
+  the `.gdc` (Godot follows only one remap). Only for scripts without
+  `class_name`. Example: `levels/challenges/challenge.gd` →
+  `levels/sub_levels/challenge.gdc`.
+- Scripts only the fork had, which saved levels use, ship in the Level Editor mod
+  at their old path (`levels/upside_down/upside_down_tower.gd`).

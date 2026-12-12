@@ -1,5 +1,146 @@
 # Test plan: Sir Fallen mod loader, mods and manager
 
+## Public version, Wave 1: loader + Core (area A, 2026-12-11) — ALL UNTESTED
+
+Nothing below has run in the game. The agent never starts the game or Godot.
+Area C (manager), E (packs) and the other areas add their own sections later
+(`TEST_PLAN_<area>.md`, merged in Wave 3).
+
+**Already checked without the game** (WSL, from `sf-sdk`):
+- `python3 -m unittest discover -s tests`: 45 tests OK (the SPEC 6.2 load-order
+  vectors, override.cfg plan, manifest v1/v2 rules, overlap report).
+- `sfmod check`: all six mods ok together (v1 mods give warnings only);
+  load order `core, unlock_everything, uncapped_fps, practice, level_editor, tas`.
+- `sfmod build all`: all six build; the same commit gives the same sha256.
+- `sfmod keygen` (test keys), `index` (signature verifies), `publish` (local),
+  `devprep` (launch file v2, `SirFallenModdedNext`).
+
+**Not checked:** every line of GDScript (boot.gd, sf_core.gd, v1_bridge.gd,
+the regenerated Core links).
+
+**How to run these:** use the next-edition manager (`public\sf-mod-manager`,
+area C: data in `%LOCALAPPDATA%\SirFallenModsNext`, saves in
+`%APPDATA%\SirFallenModdedNext`), after `npm run sync-sdk` takes
+`sf-sdk\dist\core-1.0.0.zip` and `loader\sfboot\*.gd`. `devplay.ps1` still seeds
+`SirFallenModded` (the friends-test modded save), so don't use it for these.
+After each launch, look at the manager's last-launch view or `sf_report.json`.
+
+Mods made for the old Core (all of Frogorian's today, manifest v1) keep working
+through Core's bridge (`v1_bridge.gd`) until Wave 2 moves them to the SF API.
+Expected change until then: Unlock Everything no longer unlocks the
+moving-platform reset key from the start (its own link comes in Wave 2).
+
+### A1. Core only (UNTESTED)
+- [ ] Play with no mods on. The game reaches the title ("Sir Modded") and a level.
+- [ ] Report: `format` 2, `boot` "ok", `edition` "next", `user_dir` ends in
+      `SirFallenModdedNext`, `api` 2, `gate_took_over_path` true,
+      `extension_failures` empty.
+- [ ] `chains`: one link (`core`) on each extended game script.
+- [ ] `overlaps.findings`: none with severity warn or error.
+- [ ] `warnings` has no "depth hint" line (Core built by `sfmod build`).
+- [ ] `after_startup.global_steam_uses_gate` true, Steam connected.
+- Fails? Send `sf_report.json` and `%APPDATA%\SirFallenModdedNext\logs\godot.log`.
+
+### A2. Save folder comes from the launch file (SPEC 15.8) (UNTESTED)
+- [ ] After A1: the game saved only into `%APPDATA%\SirFallenModdedNext`. The
+      modified times in `%APPDATA%\SirFallen` and `%APPDATA%\SirFallenModded`
+      didn't change.
+- [ ] A friends-test (format 1) launch still works: the old manager's Play with
+      this loader saves in `SirFallenModded` (only if Frogorian wants to try the new
+      boot.gd there; otherwise skip).
+- [ ] Edit `runtime\<build>\sf_launch.json`: `"user_dir": "SirFallen"`, start the
+      exe from the runtime folder by hand. The loader stops at once with "isn't
+      a modded one". Nothing in any save folder changed.
+
+### A3. Zips are listed before mounting (SPEC 15.11) (UNTESTED)
+- [ ] Every normal launch passes (A1 is enough).
+- [ ] Copy `sf-sdk\tests\fixtures\chain_test` somewhere, add an empty file
+      `res\sfmods\chain_test\x.dll`, and add the folder with "Add mod folder".
+      Play: the loader stops with "contains a native library or program (…x.dll)".
+
+### A4. Bhop Fix is built into Core (UNTESTED)
+- [ ] No Bhop Fix mod on (it no longer exists). A very quick tap of jump always
+      gives a short hop, also when tapped on the frame of landing.
+- [ ] A normal held jump is full height. Jumps off walls and slopes feel as before.
+- [ ] The pause menu's Mods pages don't list Core (hidden), so nothing to see there.
+
+### A5. Paid-DLC guard (SPEC 15.7) (UNTESTED)
+Do this on an account that owns the DLCs and, if you can, one that doesn't.
+- [ ] Owner of Phoenix DLC: the DLC door in the main tower opens as in the
+      normal game; Phoenix content is there.
+- [ ] Owner of the Supporter DLC: the gold armour is there.
+- [ ] Without the DLCs: turn on Unlock Everything (it unlocks `armors/gold`).
+      The gold armour is locked again, the door stays shut, and the report's
+      `warnings` says "Paid DLC this account doesn't own was locked again".
+- [ ] With the DLCs: nothing is removed, no such warning.
+- Question for Frogorian: should the gold armour (Supporter DLC) stay in the guard?
+  `GUARD_GOLD_ARMOUR` in `mods/core/res/sfmods/core/sf_core.gd`.
+
+### A6. Old mods through the bridge (UNTESTED)
+One at a time, then all together.
+- [ ] **TAS:** T opens the TAS menu; the pause menu has a "TAS" button after
+      Customization; record (the HUD stays on, H does nothing while the movie
+      picker is open), save, play back (Esc doesn't pause during playback), Shift+O
+      restarts at the spawn. Replay an old movie: it plays the same as before.
+- [ ] **Practice:** ` toggles practice mode (not the game's console); C places a
+      checkpoint, dying respawns there with the saved speeds; Ctrl+R doesn't
+      reset while practice is on; a run with practice on is not posted to a
+      shared level's board.
+- [ ] **Uncapped FPS:** at 120 and 240 FPS movement feels as before (the
+      FRAME_RATE.md checks). Through the bridge this should work; if it doesn't,
+      note it and skip: Wave 2 moves the engine into the mod (SPEC 15.10).
+- [ ] **Level Editor:** the pause menu has "Level Editor" after TAS; it opens the
+      level select; opening the editor turns TAS/practice off; "Back to Editor"
+      works; editor levels play as before (springs, gravity, rooms).
+- [ ] **Unlock Everything:** everything unlocks in the modded save as before,
+      except the platform reset key (expected; Wave 2) and paid DLC (A5).
+- [ ] Report `after_startup.registrations` lists what the bridge registered
+      (tas: input_provider, mode, pause_button; practice: mode, respawn_handler;
+      uncapped_fps: player_tick; level_editor: pause_button).
+
+### A7. Load order (SPEC 15.6) (UNTESTED)
+- [ ] All mods on: a normal session (title, a few levels, pause menu, settings).
+- [ ] Report `mods` order: core, unlock_everything, uncapped_fps, practice,
+      level_editor, tas (it used to be by id). Nothing behaves differently.
+
+### A8. Two links on one game script (SPEC 15.1) (UNTESTED)
+- [ ] "Add mod folder": `sf-sdk\tests\fixtures\chain_test`. Play a level with a
+      moving platform.
+- [ ] `godot.log` has `[chain_test] moving_platform._ready ran on top of Core's`.
+- [ ] The platform reset key works at once (chain_test's change), and editor
+      levels' moving platforms still sit and move as before (Core's change).
+- [ ] Report: `chains["res://items/moving_platform.gd"]` is core, chain_test;
+      `overlaps.findings` has the info line "Sir Fallen Core and Chain Test both
+      change moving_platform._ready; both changes run."
+- [ ] The report warns "no depth hint" (the manager zipped a folder): fine.
+- Fails with "was compiled before the link under it" or the platform acts like
+  the plain game? Then chaining needs the fallback (DESIGN.md). Send the report.
+
+### A9. Two links on an autoload: Stats (SPEC 15.2) (UNTESTED)
+- [ ] "Add mod folder": `sf-sdk\tests\fixtures\chain_test_stats`. Play.
+- [ ] `godot.log` has `[chain_test_stats] on top of Core's Stats link (dev_mode = false)`.
+- [ ] Practice's dev mode (Stats.dev_mode) still works with Practice on.
+- [ ] Report: `chains["res://singletons/stats.gd"]` is core, chain_test_stats;
+      the Stats autoload in `autoloads` points at chain_test_stats's file.
+- Known risk: the game's `steam.gd` says `var stats = Stats`, and the gate loads
+  steam.gd before the chains. If that compiles the Stats top link too early, the
+  loader stops with "…was compiled before the link under it" for
+  chain_test_stats. Send the report: then mods can't add links to Stats (and
+  maybe other autoloads) until the loader finds another way.
+
+### A10. Refusals (UNTESTED; optional)
+Each should stop the game with a clear message before anything loads:
+- [ ] a mod whose manifest has `"sf_api": 3` ("needs a newer Sir Fallen Core");
+- [ ] two mods with `"claims": ["player_tick"]` ("both claim");
+- [ ] a mod with `"replaces": ["jump_check"]` on `res://player/player.gd`
+      ("Sir Fallen Core protects").
+(The manager should block Play for these first; this checks the loader too.)
+
+---
+
+# Friends-test stages (before the public version)
+
+
 Everything was built without running the game; nothing game-side has been
 tested yet. Work up the stages in order. Each one only adds a little to the last,
 so when something breaks, you know where. At each stage:
