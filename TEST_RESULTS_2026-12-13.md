@@ -89,3 +89,28 @@ Anything that needs the screen while you use the PC: the look of packs,
 1.2 reset key, 1.4 feel checks, 1.5 recording and save states, Practice,
 the Level Editor in the game (old levels, saving, online, the new download
 check), the manager's Last launch view, share codes and file pickers.
+
+## Third round: the Stats chain fixed (same day)
+
+Two causes, found by running the game:
+1. Compiling a lower link (Core's Stats link names `Stats`, `SFCore`,
+   `RaceManager`) or loading `steam.gd` for the gate makes Godot compile the
+   autoload's top link before the links under it are in.
+   Fix in `loader/sfboot/boot.gd`: packs, then the autoloads' lower links,
+   then the gate, then the rest; while lower links go in, the stacked
+   autoload's ProjectSettings entry points at the link being installed.
+   Checked: the old loader fails ("was compiled before the link under it"),
+   the new loader without the redirect fails the same way, both together pass.
+2. Godot's type checker reads `extends "<game script>"` as the game's script,
+   so a link can't name members a lower link adds (`dev_mode` is Core's).
+   The test fixture now reads it with `get("dev_mode")`; the rule is in
+   DESIGN.md ("What a link can see") and MOD_RULES.md.
+
+| Run | Result |
+|---|---|
+| 1.3 core + chain_test_stats | PASS: chain `core > chain_test_stats`, Stats autoload on the fixture's link, log "[chain_test_stats] on top of Core's Stats link (dev_mode = false)". |
+| 1.3 + Practice | PASS: loads, Practice registers, no script errors (Practice uses `Stats.dev_mode`). Dev mode in play not checked. |
+| Core only, all six mods, Unlock + Example Pack + pt_knight | PASS, no warnings. |
+| pt_knight `in_place` | Now empty: packs run before the gate, so the knight's pictures are swapped before anything loads them (was the one item for Frogorian's eyes). |
+
+"Saves untouched" passed after every launch.

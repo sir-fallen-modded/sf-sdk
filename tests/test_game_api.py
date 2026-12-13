@@ -89,8 +89,11 @@ class PacksBeforeChains(unittest.TestCase):
         with open(os.path.join(LOADER, "boot.gd"), encoding="utf-8") as f:
             text = f.read()
         init = text[text.index("func _init() -> void:"):text.index("\nfunc ", text.index("func _init() -> void:") + 1)]
-        self.assertLess(init.index("_install_gate()"), init.index("_apply_packs()"))
-        self.assertLess(init.index("_apply_packs()"), init.index("_install_extensions()"))
+        # packs, then the autoloads' lower links, then the gate (loading
+        # steam.gd compiles the top links of the autoloads it names), then the rest
+        self.assertLess(init.index("_apply_packs()"), init.index("_install_autoload_bases()"))
+        self.assertLess(init.index("_install_autoload_bases()"), init.index("_install_gate()"))
+        self.assertLess(init.index("_install_gate()"), init.index("_install_extensions()"))
 
 
 @unittest.skipUnless(os.path.isdir(DECOMP) and os.path.isfile(API), "needs the decompile and game_api.json")

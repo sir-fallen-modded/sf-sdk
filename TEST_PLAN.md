@@ -177,11 +177,11 @@ one with no reunions yet: rename the folder first, the manager makes a new copy)
 - [ ] Report: `chains["res://singletons/stats.gd"]` is `core, chain_test_stats`;
       the `Stats` autoload in `autoloads` points at chain_test_stats's file.
 - [ ] With Practice also on: practice's dev mode (`Stats.dev_mode`) still works.
-- Known risk: the game's `steam.gd` says `var stats = Stats`, and the gate
-  loads steam.gd before the chains. If that compiles the Stats top link too
-  early, the loader stops with "...was compiled before the link under it".
-  Send the usual: mods then can't add links to Stats until the loader finds
-  another way.
+- Fixed 2026-12-13 (agent run): the loader now installs the autoloads' lower
+  links before the Steam gate and points stacked autoloads at the link being
+  installed meanwhile. PASSED in the agent's run (chain `core, chain_test_stats`,
+  the log line, Practice on too). If it fails for you: "...was compiled before
+  the link under it" or "did not compile"; send the usual.
 
 ### 1.4 Uncapped FPS: the sub-tick engine through the tick hook (SPEC 15.4) (UNTESTED)
 The engine moved from Core into the mod; the physics code is the same.

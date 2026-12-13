@@ -23,10 +23,12 @@ SFBoot._init (before any game script runs):
   1. read sf_launch.json, then check the save folder it names is the one in use
   2. list each mod zip, check its sha256, mount it, read its manifest
   3. check the mods together (API level, claims, replaced functions)
-  4. Steam gate on top of the game's steam.gd
-  5. resource packs (sfboot/packs.gd): before the chains, so game scripts
+  4. resource packs (sfboot/packs.gd): before any chain, so game scripts
      the chains compile preload the packs' files (packs.gd names no game script)
-  6. chain the mods' extensions, game script by game script
+  5. the lower links of every autoload chain (Core's Stats link under a mod's)
+  6. Steam gate on top of the game's steam.gd (loading it compiles the top
+     links of the autoloads it names: Stats, SaveAndLoad, MPManager, RaceManager)
+  7. chain the rest of the mods' extensions, game script by game script
   → sf_report.json (the manager reads it; `sfmod devreport` prints it)
 ```
 
@@ -74,9 +76,20 @@ How the loader builds a chain:
 
 Order of the chains:
 - **Autoload scripts first** (Utils, Stats, Comms, DevConsole). Every lower link
-  of every autoload, then each autoload's top link. Any script that names
-  `Stats` makes Godot compile the Stats autoload's script. That has to find
-  the whole chain under it.
+  of every autoload goes in **before the Steam gate**, then each autoload's top
+  link. Any script that names `Stats` makes Godot compile the script
+  ProjectSettings has for the Stats autoload: the chain's top link. That has
+  to find the whole chain under it. The gate loads `steam.gd`, which names
+  Stats, SaveAndLoad, MPManager and RaceManager, so their lower links must be
+  in first.
+- While the lower links go in, each stacked autoload's ProjectSettings entry
+  points at the link being installed (its bottom link at first), and is put
+  back right after. Core's Stats link names `Stats`, `SFCore` and
+  `RaceManager`, and those name `Stats` again: without this, compiling Core's
+  link compiled the mod's top link too, on the game's script. Godot creates
+  the autoload nodes from the list it read at start, so the nodes still get
+  the top link. (Agent test 1.3, 2026-12-13: reorder alone, or this alone,
+  still fails; both together pass.)
 - The **top link of an autoload chain keeps its own path**. override.cfg points
   the autoload at it, so members Core adds (`Stats.dev_mode`) type-check.
 - **Then the other game scripts, parents before children.** A script's depth comes from the
@@ -85,6 +98,17 @@ Order of the chains:
   hints (a dev folder the manager zipped) keeps manifest order.
 - After all chains: a child script must sit on its parent's **top** link. If not,
   the game stops with "loaded before the parent's extension".
+
+### What a link can see
+
+Godot's type checker reads a link's `extends "res://singletons/stats.gd"` as
+the **game's** script, not the link that took over that path. So inside a
+link, plain names work only for the game's members and the link's own.
+Members a lower link adds (Core's `Stats.dev_mode`, another mod's
+`<id>_...`) must be read by name: `get("dev_mode")`, `call("x_f")`, or through
+the SF API. At run time the link still sits on the whole chain, and `super()`
+goes down through every link. Other scripts naming the autoload
+(`Stats.dev_mode` in Practice) are fine. (Agent test 1.3, 2026-12-13.)
 
 Refused before anything compiles:
 - extending a `class_name` script (it breaks every script that inherits from it
