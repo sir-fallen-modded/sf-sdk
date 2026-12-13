@@ -440,6 +440,15 @@ For the online steps the local server from 0.3 must be running.
       top; ▲/▼ reorder.
 - [ ] `sf_launch.json` lists code mods first, then packs in the shown order
       (`"type": "pack"`).
+- [ ] **Last launch, per pack (manager 6.5, Wave 3b; needs the game):** after
+      a launch with two packs, close the game and open Settings >
+      Troubleshooting > **Last launch**. Under **Resource packs** each pack
+      shows "N files applied, M skipped". Click a pack: every file is listed.
+      Skipped files say why in plain words (a misspelled file, e.g.
+      `Knight.png` for `knight.png`, says the game has no file there; the
+      lower pack's copy of a shared file says a higher pack replaces it). Pack
+      warnings (wrong picture size) show in amber under the packs. A dev pack
+      folder with a `Thumbs.db` or `desktop.ini` in it still launches.
 
 ### 3.6 Profiles
 - [ ] New / Rename / Delete on the profile bar; switching keeps each
