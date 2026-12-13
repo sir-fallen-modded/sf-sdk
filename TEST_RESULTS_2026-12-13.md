@@ -114,3 +114,15 @@ Two causes, found by running the game:
 | pt_knight `in_place` | Now empty: packs run before the gate, so the knight's pictures are swapped before anything loads them (was the one item for Frogorian's eyes). |
 
 "Saves untouched" passed after every launch.
+
+## Fourth round: background checks (same day)
+
+| Test plan step | Result |
+|---|---|
+| 2.3 TAS only | PASS: `reserved_actions` only `ghost_online`, `controller_ghost_online`; registrations `input_provider`, `mode`, `pause_button`; no claims. |
+| 2.4 Practice only | PASS: registrations `mode`, `respawn_handler`; `claims.dev_console_key` practice; reserved `countdown`, `controller_countdown`. |
+| 2.5 Unlock Everything log line | PASS by behaviour: the line prints only when something new is unlocked (`n > 0`). The test save was already fully unlocked by the first run (wells, Set Portal, every colour and sticker), so later runs print nothing, as written. |
+| 2.2 friends-test (v1) mod | PASS: the friends-test Practice zip (v1 manifest) loads; the game starts; warning "practice is made for the old Core (sf_api 1): it registers nothing with the SF API". The same warning is in both `warnings` and `after_startup.warnings`, so a viewer that shows both shows it twice (minor). |
+| 3.1 offline / busy, 3.2 withdrawn | Not seen on screen: a freshly started manager window takes the focus, and background clicks are then paused. The logic is covered by the manager's unit tests (`tests/index.test.ts`: "Offline: using the mod list from ...", "The server is busy. Try again later.", "... was withdrawn: ... It has been turned off."). |
+
+"Saves untouched" passed after every launch.
