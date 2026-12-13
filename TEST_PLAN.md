@@ -32,8 +32,13 @@ Step ids (like **1.2**) make it easy to say which step.
   `core, level_editor, practice, tas, uncapped_fps, unlock_everything`.
 - `sfmod build all`: all 7 build. The zips are byte for byte the same whether
   sfmod reads the decompile or `game_api.json` (what outside modders have).
-- Not checked: any GDScript (loader, Core, mods), the manager's window, the
-  game.
+- Final review (2026-12-12): `sfmod build all` twice gives the same zips;
+  every link function that overrides a game function (78, all mods, Core's
+  steam.gd link included) has the game's parameters, defaults and return type
+  (a script against `game_api.json`); no mod but Core ships a file at a game
+  path. Server tests 56 OK, index tests 74 OK (`-W error`).
+- Not checked: any GDScript (loader, Core, mods) actually running, the
+  manager's window, the game.
 
 ---
 
