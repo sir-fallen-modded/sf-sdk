@@ -151,3 +151,32 @@ Found:
 - **Agent environment:** the app keeps a private copy of new `%APPDATA%` folders, so the game's test save was a blank profile and imports had to be copied in by an Explorer-started script (now in AGENTS.md). Doesn't affect players.
 
 Not done: TAS recording and save states, spring bounce and platform reset key, leaderboards on editor levels, the manager's Last launch view, share codes and file pickers, Art Studio, feel and sound.
+
+## Sixth round: more on screen (same day)
+
+Core, Level Editor, TAS, Uncapped FPS (240), Unlock Everything, Example
+Pack; local server; Steam connected. "Saves untouched" passed.
+
+| Test plan step | Result |
+|---|---|
+| 1.4 settings kept | PASS: Frame Rate 240 and Show FPS were still on after a restart. |
+| Springs at 240 | PASS: landing on the (Example Pack) spring launches the knight high. |
+| 1.5 new movie | PASS: New Movie "AgentRec", R records (K turns frame-step off), R stops at frame 249; Shift+O then O plays back to "Playback done. Frame 249" with the knight in the same spot. |
+| 1.5 save states | PASS: Shift+1 "Saved S1 @ 249"; loading (1) works during playback/recording ("State 1 @ frame 249"); in Idle it is ignored by design. |
+| 2.3 TAS + Uncapped FPS | PASS: with TAS on the fps counter hides; T off shows 240 fps again. |
+| Editor level board (Part 5) | PASS: a new level saved and played at 240 fps: "You Have Finished The Challenge! 00:08:299"; the level's board shows "1. Frogorian 00:08:298". The Steam gate blocked its ghost upload (`upload_ghost(custom_agent_board_test_normal, ...)`). |
+| Art Studio (Part 5) | PASS: a new decoration starts at 32x32 (2 x 2 blocks), Shrink off; Expand to 64x64 turns Shrink on; Back with a drawing asks Save / Cancel / Don't save; "Recolor a decoration..." spelling. |
+| 3.5 Last launch | PASS: Settings > Last launch > Resource packs > example_pack: 2 files applied; click lists both files. |
+| 3.6 share codes | PASS: Copy share code, Import a code (SFMP1:...) makes "Speedrun (2)" with the same mods, pinned to the sharer's versions. |
+| 3.4 local mod from file | PASS: first time, the "haven't been reviewed" warning; the zip is added and on, red "Local – not reviewed" tag. Remove local copy asks, removes it, the zip stays. |
+| 3.3 claims | PASS: Claim Test (claims player_tick) + Uncapped FPS: red "Claim Test and Uncapped FPS both need player_tick for themselves. Turn one of them off."; Launch refuses with the same message, no game starts. |
+
+Found:
+- **Finish time vs board:** 00:08:299 on the finish screen, 00:08:298 on the board (1 ms rounding).
+- **TAS in editor levels:** T and the pause menu's TAS button do nothing in a downloaded/editor level (by design, the editor blocks TAS), but the TAS button is still shown and just closes the pause menu.
+- **Save-state load inside a building:** after loading a state, the building's front wall stays drawn over the knight until he moves.
+- **Launch with a clash:** the "Playing with mods" warning shows before the refusal.
+- **Remove local copy:** the profile keeps the removed mod: red "claim_test isn't available." (uses the id, not the name).
+- **Agent limits:** folder pickers (Add mod folder) can't be used by an agent (the computer-use safety check allows typing only in a "File name" box); left for Frogorian.
+
+Still not done: Add mod folder (and a dev folder re-zipped on Play), the platform reset key, withdrawn mods and offline/busy notices on screen, feel, sound, controller, a DLC-less account.
