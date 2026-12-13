@@ -92,7 +92,7 @@ After a game update: decompile again, run `game-api`, commit the new file.
 .\sfmod.ps1 vendor-scanner [--check]  # copy sf-mods-index\scanner (as committed) into tools\sfscan
 .\sfmod.ps1 game-api [--check]     # Frogorian only: game_api\game_api.json from the decompile
 .\sfmod.ps1 convert                # Frogorian only: fork scripts -> Core's links
-.\sfmod.ps1 sync [mod]             # Frogorian only: fork files -> his mods (sync.json)
+.\sfmod.ps1 sync [mod]             # Frogorian only: fork files -> the mods (sync.json)
 ```
 
 `publish` and `publish-manager` only reach the real server with

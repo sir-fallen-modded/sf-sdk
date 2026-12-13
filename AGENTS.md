@@ -19,13 +19,13 @@ These are pure Python and never start Godot or the game:
 - `sfmod devprep`, which only writes `dist\devplay\` text files and zips;
 - `sfmod devreport`, `status`.
 
-`sfmod index` signs with Frogorian's key: only when he asks. `sfmod publish` changes
-what everyone gets: only when he asks, every time.
+`sfmod index` signs with Frogorian's key: only when Frogorian asks. `sfmod publish` changes
+what everyone gets: only when Frogorian asks, every time.
 
-When he has asked, run `.\sfmod.ps1 publish --yes` (and `publish-manager --yes`).
+When Frogorian has asked, run `.\sfmod.ps1 publish --yes` (and `publish-manager --yes`).
 The y/N prompt can't be answered from an agent's shell: piping "y" in from
 PowerShell through wsl.exe doesn't arrive, and the command stops with "nothing
-sent". `--yes` is the answer he gave you, not a way around asking him.
+sent". `--yes` is the answer Frogorian gave you, not a way around asking.
 
 ## Editing Core
 

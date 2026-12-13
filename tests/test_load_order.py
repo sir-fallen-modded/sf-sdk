@@ -45,7 +45,7 @@ class LoadOrderVectors(unittest.TestCase):
     def test_6_load_after_not_chosen(self):
         self.assertEqual(order_ids([mod("core"), mod("a", load_after=["x"])]), ["core", "a"])
 
-    def test_7_jacks_mods(self):
+    def test_7_frogorians_mods(self):
         mods = [mod("core"), mod("tas", order=4), mod("practice", order=2), mod("uncapped_fps", order=1.5),
                 mod("unlock_everything", order=1), mod("level_editor", order=3)]
         self.assertEqual(order_ids(mods), ["core", "unlock_everything", "uncapped_fps", "practice", "level_editor", "tas"])

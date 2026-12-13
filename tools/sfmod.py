@@ -88,7 +88,7 @@ LOCAL_SERVER = "http://127.0.0.1:8790"
 # workspace it would upload a test-key index that friends' managers refuse.
 # LAUNCH_PLAN.md says when to set it to False.
 PI_PUBLISH_BLOCKED = True
-PI = os.environ.get("SF_PI", "<pi-user>@100.106.153.107")
+PI = os.environ.get("SF_PI", "")  # user@address of the Pi; set it on the PC that publishes
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "HostKeyAlias=10.0.0.17"]
 PI_MODS_DIR = "sirfallen-levels/mods"
 PI_MANAGER_DIR = "sirfallen-levels/manager"
@@ -1201,6 +1201,8 @@ def _target(args):
         die("--target pi is switched off until the public launch (PI_PUBLISH_BLOCKED in tools/sfmod.py; see LAUNCH_PLAN.md).")
     if t == "pi" and os.environ.get("SF_ALLOW_PI") != "1":
         die("--target pi also needs SF_ALLOW_PI=1. It changes what every friend's manager gets; only Frogorian does it.")
+    if t == "pi" and not PI:
+        die("--target pi needs SF_PI=<user>@<address> (the Pi's login).")
     return t
 
 
