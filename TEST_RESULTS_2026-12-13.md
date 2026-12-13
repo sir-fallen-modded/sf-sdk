@@ -126,3 +126,28 @@ Two causes, found by running the game:
 | 3.1 offline / busy, 3.2 withdrawn | Not seen on screen: a freshly started manager window takes the focus, and background clicks are then paused. The logic is covered by the manager's unit tests (`tests/index.test.ts`: "Offline: using the mod list from ...", "The server is busy. Try again later.", "... was withdrawn: ... It has been turned off."). |
 
 "Saves untouched" passed after every launch.
+
+## Fifth round: on screen (same day)
+
+All mods plus Example Pack and pt_knight, local server running, Steam
+connected. "Saves untouched" passed.
+
+| Test plan step | Result |
+|---|---|
+| 1.8 a/b look | PASS: knight in pt_knight colours (pink plume, green helmet) in levels and while walking; Example Pack flag purple; spring teal and pink (editor palette, placed spring, downloaded level). |
+| 2.1 H | PASS: one press hides the TAS label and Practice readouts, the next shows them. |
+| 2.2 Mods pages | PASS: pause > Mods lists the mods on and the packs "(pack)", Core hidden; Up/Down move the highlight; Enter opens a mod's page with its keys (TAS: "the TAS still runs at 60 FPS" with Uncapped FPS); Esc returns with the entry highlighted, then to the pause menu with Mods highlighted. No Multiplayer button; no Online tab in Settings. |
+| 2.4 Practice | PASS: ` shows [PRACTICE MODE] (no dev console); C places a checkpoint (panel shows its speed/fall caps); Ctrl respawns on it; Alt shows [TELEPORT MODE]; ` again turns it all off. |
+| 2.3 TAS + Level Editor | PASS: T in the editor doesn't open the TAS picker (the editor uses T itself); the TAS label is hidden while the editor is open. |
+| 2.6 Level Editor | PASS: opens from the pause menu; your levels list (ga, Test1, test2, Titan Tower: Upside Down); the upside-down tower plays; Edit, place a spring, Ctrl+S "Saved." with no warning; quick Play in the editor. |
+| 2.6 Online | PASS against the local server: claim a username, Share online ("Shared. Everyone can see it in Online now."), Online lists it, download and play. |
+| 2.6 Download check (new) | PASS: the stored level with `[node ... type="HTTPRequest" ...]` added: "Not downloaded: it has a kind of object levels can't have (HTTPRequest)." With `position = Vector2(0, 0) [sub_resource type="GDScript" id="x"]`: "Not downloaded: it has a resource line the check can't read." Restored: downloads and plays. |
+
+Found:
+- **Pause menu crowding:** with TAS and Level Editor on (and in a level, "Back to Editor" / "Back to Public levels"), "Quit Game" sits behind the Helpful Guide box.
+- **TAS label and Practice readouts** draw over the pause menu's corners (TAS: OFF top left, the numbers over Gold).
+- **"Different editor version"** shows for every friends-test level (made with 0.3.x; this is 1.0.0). Expected, but every shared level will show it after the release unless the version check treats 0.3.x levels as fine.
+- **Renaming** needs the old name registered on that server ("pick a username first"): expected for a new server, but friends moving to a new server would hit it.
+- **Agent environment:** the app keeps a private copy of new `%APPDATA%` folders, so the game's test save was a blank profile and imports had to be copied in by an Explorer-started script (now in AGENTS.md). Doesn't affect players.
+
+Not done: TAS recording and save states, spring bounce and platform reset key, leaderboards on editor levels, the manager's Last launch view, share codes and file pickers, Art Studio, feel and sound.
