@@ -23,10 +23,14 @@ $appId = '2880990'
 $nextDir = 'SirFallenModdedNext'
 
 $save = Join-Path $env:APPDATA 'SirFallen'
+# The saves that must never change: the Steam save and the friends-test modded save.
+$guarded = @($save, (Join-Path $env:APPDATA 'SirFallenModded'))
 $hashFile = Join-Path $dev 'steam_save_hashes.json'
 function Get-SaveHashes {
     $h = @{}
-    if (Test-Path $save) { Get-ChildItem $save -Recurse -File | ForEach-Object { $h[$_.FullName.Substring($save.Length + 1)] = (Get-FileHash $_.FullName).Hash } }
+    foreach ($dir in $guarded) {
+        if (Test-Path $dir) { Get-ChildItem $dir -Recurse -File | ForEach-Object { $h[$_.FullName] = (Get-FileHash $_.FullName).Hash } }
+    }
     return $h
 }
 
@@ -36,8 +40,8 @@ if ($Report) {
         $before = @{}; (Get-Content $hashFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $before[$_.Name] = $_.Value }
         $now = Get-SaveHashes
         $changed = @($now.Keys | Where-Object { $before[$_] -ne $now[$_] }) + @($before.Keys | Where-Object { -not $now.ContainsKey($_) })
-        if ($changed.Count -eq 0) { Write-Host ('{0,-44} PASS  {1} files identical' -f 'Steam save untouched', $before.Count) }
-        else { Write-Host ('{0,-44} FAIL  {1}' -f 'Steam save untouched', ($changed -join ', ')) -ForegroundColor Red }
+        if ($changed.Count -eq 0) { Write-Host ('{0,-44} PASS  {1} files identical' -f 'Saves untouched (SirFallen, SirFallenModded)', $before.Count) }
+        else { Write-Host ('{0,-44} FAIL  {1}' -f 'Saves untouched (SirFallen, SirFallenModded)', ($changed -join ', ')) -ForegroundColor Red }
     }
     Write-Host "Game log: $env:APPDATA\$nextDir\logs\godot.log"
     exit
@@ -52,6 +56,15 @@ if (-not $NoBuild) {
 }
 & (Join-Path $sdk 'sfmod.ps1') devprep @Mods
 if ($LASTEXITCODE -ne 0) { throw 'sfmod devprep failed' }
+
+# override.cfg must be plain UTF-8 without a byte-order mark: with one, Godot
+# skips the first section, so the save-folder setting is lost and the game
+# (and its engine log, which starts before the loader) uses the Steam save
+# folder. The loader then stops the game, but the log was already written.
+$cfgBytes = [IO.File]::ReadAllBytes((Join-Path $dev 'override.cfg'))
+if ($cfgBytes.Length -ge 3 -and $cfgBytes[0] -eq 0xEF -and $cfgBytes[1] -eq 0xBB -and $cfgBytes[2] -eq 0xBF) {
+    throw 'dist\devplay\override.cfg starts with a byte-order mark; Godot would ignore its save folder. Run devprep again (never edit it with Set-Content).'
+}
 
 # Next edition only: never the live SirFallenModded from this workspace.
 $launch = Get-Content (Join-Path $dev 'sf_launch.json') -Raw | ConvertFrom-Json
@@ -88,5 +101,7 @@ if (-not $hasAccount -and (Test-Path $save)) {
 
 (Get-SaveHashes) | ConvertTo-Json | Set-Content $hashFile -Encoding UTF8
 Write-Host "Starting the modded copy: $dev\sir_fallen.exe"
-Start-Process -FilePath (Join-Path $dev 'sir_fallen.exe') -WorkingDirectory $dev
+# Started through Explorer, like a double-click: a game started from some
+# tool shells (agents') can't reach Steam ("Error: Steam Not Running").
+Start-Process explorer.exe -ArgumentList ('"' + (Join-Path $dev 'sir_fallen.exe') + '"')
 Write-Host 'When you have quit, run: .\devplay.ps1 -Report'

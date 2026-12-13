@@ -2,15 +2,18 @@
 
 The rules in `C:\Coding\Sir Fallen\AGENTS.md` apply here too.
 
-## NEVER RUN THE GAME
+## Running the game: only devplay, only the test save
 
-Never start `sir_fallen.exe` or any Godot binary:
-- not the runtime copies (`dist\devplay\`, `%LOCALAPPDATA%\SirFallenMods\runtime\`);
-- not `devplay.ps1` or `mod-poc\launch.ps1`;
-- not the manager's Play button.
+Since 2026-12-13 agents may run the game **only** through `devplay.ps1` (or
+the Next manager's Play button), which runs a copy of the exe with the save in
+`%APPDATA%\SirFallenModdedNext` (the test save). Follow the steps in
+`C:\Coding\Sir Fallen\AGENTS.md` ("The one exception"): check
+`sf_report.json` right after start, run `.\devplay.ps1 -Report` after every
+run, and stop everything if "Saves untouched" isn't PASS.
 
-Frogorian runs every game test, from [TEST_PLAN.md](TEST_PLAN.md). Never write to
-`%APPDATA%\SirFallen*`.
+Never: the Steam folder's exe, the friends-test runtime
+(`%LOCALAPPDATA%\SirFallenMods\runtime\`), `mod-poc\launch.ps1`, any Godot
+binary, or writing to `%APPDATA%\SirFallen` / `%APPDATA%\SirFallenModded`.
 
 ## Fine to run
 
