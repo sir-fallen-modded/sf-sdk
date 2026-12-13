@@ -154,8 +154,11 @@ The gate sits directly on the game's `steam.gd`, under everything. Blocked (and
 logged): achievements and stat writes, every score and ghost upload, file shares,
 lobbies, `auto_online_connect`. Still working: leaderboard reads, names, the
 overlay, presence, screenshots. `find_leaderboard` is find-or-create on Steam:
-Core's Steam link answers `custom…` boards itself, and the gate refuses them as
-a backstop. Mods reach boards through `SFCore.register_board_provider`.
+Core's Steam link answers `custom…` boards itself (never calling the game's
+code for them). The gate leaves to Core's link the write methods it defines
+itself (`gate_delegated_to_core` in the report: the two uploads, which go to a
+mod's board provider or are blocked there, and `find_leaderboard`); it gates
+the rest. Mods reach boards through `SFCore.register_board_provider`.
 
 ## Saves
 
@@ -168,8 +171,9 @@ a backstop. Mods reach boards through `SFCore.register_board_provider`.
 
 - Before mounting a zip the loader lists it: no `..`, no absolute paths, no
   native libraries or programs (`.dll .so .dylib .gdextension .gdnlib .pck .exe
-  .bat .cmd .ps1 .sh`), no files under `sfboot/`. A resource pack may only hold
-  pictures, sounds and fonts.
+  .bat .cmd .ps1 .sh`), no files under `sfboot/`, and (every mod but Core) no
+  file the game or an earlier mod already has. A resource pack may only hold
+  pictures, sounds and fonts. Each id once; Core first.
 - `sfmod build` zips are reproducible: fixed timestamps, sorted entries,
   `built` from the commit date. Files starting with `.` (except
   `.godot/imported/`) and `*.uid` files are left out.

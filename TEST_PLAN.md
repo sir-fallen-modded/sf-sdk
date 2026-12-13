@@ -123,6 +123,15 @@ Everything else needs this. All mods and packs off.
       60 FPS.
 - [ ] Finish a challenge level with a leaderboard: the board still shows Steam
       times, and your time does **not** go to Steam.
+- [ ] **Steam gate split (Wave 3 review fix):** `sf_report.json`
+      `gate_delegated_to_core` lists `find_leaderboard`,
+      `upload_leaderboard_score` and `upload_chained_score`; `gated` still
+      has `setAchievement`, `steam_set_stat_int`, `upload_ghost`,
+      `host_lobby`, `join_lobby`; `guarded` is empty. (Before the fix the
+      gate also sat on top of Core's uploads and `find_leaderboard`, so a
+      level editor level's board never got times and waited on a refresh.)
+      The challenge-level step above still sends nothing to Steam
+      (`blocked_calls` shows `upload_leaderboard_score` blocked by Core).
 - Game doesn't start, or a message box? Send the box's text plus the usual.
 
 ### 1.2 Two links on one game script (SPEC 15.1) (UNTESTED)
@@ -372,6 +381,14 @@ For the online steps the local server from 0.3 must be running.
       level's `.tscn` so one line reads
       `position = Vector2(0, 0) [sub_resource type="GDScript" id="x"]`.
       Download it: refused ("a resource line the check can't read").
+- [ ] **Boards (needs the Steam gate fix in 1.1):** play your own level to the
+      finish: its board (local) shows the time at once, without a 6 s wait.
+      Finish a downloaded level: the time reaches the local server's board.
+      Nothing in `blocked_calls` for either.
+- [ ] **Old level, moved game file (uid rule, Wave 3 review):** a downloaded
+      level made before the game moved `levels/challenges/challenge.gd`
+      downloads and plays (it used to be refused with "its uid points to
+      another file"). More in `mods/level_editor/TEST_PLAN_level_editor.md` L6b.
 
 ---
 
@@ -448,6 +465,10 @@ For the online steps the local server from 0.3 must be running.
       by hand. The loader stops with "The resource pack loader
       (sfboot/packs.gd) is broken and can't be loaded" (no crash, no half-loaded
       game). Play from the manager afterwards rewrites the file.
+- [ ] **A file the game has (Wave 3 review):** copy `chain_test` somewhere,
+      add `res\singletons\steam.gd.remap` (any text), Add mod folder, Play:
+      stopped with "has a file that the game or another mod already has
+      (singletons/steam.gd.remap)". Frogorian's own mods, all on: no such stop.
 (The manager should block the first four before Play; these check the loader
 too.)
 
