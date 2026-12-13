@@ -49,9 +49,43 @@ Everything else in `%APPDATA%\SirFallen` and `%APPDATA%\SirFallenModded`
 (saves, backups) is byte-identical. devplay now refuses an `override.cfg`
 with a byte-order mark, and `AGENTS.md` says never to edit it by hand.
 
+## Second round (after Frogorian said to keep testing)
+
+Launch files only from `sfmod devprep` (fixtures through a test mods folder,
+`public\_agent_test\mods`, with `SF_MODS`); refusal cases changed only
+`sf_launch.json`, with Python. "Saves untouched" passed after every launch
+(519 files identical).
+
+| Test plan step | Result |
+|---|---|
+| 1.2b/c chain_test in a level | PASS: the log has `[chain_test] moving_platform._ready ran on top of Core's` (challenge 44, with Unlock Everything also on). |
+| 1.3 Two links on Stats | **FAIL (the known risk):** `chain_test_stats/ext/singletons/stats.gd:6: Identifier "dev_mode" not declared`, then "Failed to compile depended scripts" for `res://singletons/steam.gd`. The Steam gate loads `steam.gd` (which names `Stats`) before the chains, so Godot compiles the Stats top link while `Stats` is still the game's script. The loader stopped cleanly ("chain_test_stats: stats.gd (did not compile)"). Mods can't add links to Stats until the loader builds autoload chains for scripts `steam.gd` names before the gate. |
+| 1.7 Wrong save folder in the launch file | PASS: `"user_dir": "SirFallen"` gives "The launch file asks for the save folder "SirFallen", which isn't a modded one. Stopping before the game touches any save." |
+| 1.8 a Example Pack | Report PASS: `spring2.png` and `checkpoint_flag.png` applied, `in_place` empty. (Look not checked: the screen was in use.) |
+| 1.8 b–f | Report PASS: every file applied. `in_place` lists `player-sheet.png` and `player.png` (pt_knight): already loaded before packs, changed in place. The plan expected at most the font there; check the knight looks swapped. |
+| 1.8 g wrong size | PASS: "spring2.png is 32x32; the game's picture is 16x16. Applied anyway". |
+| 1.8 h high/low | PASS both orders: the higher wins, the lower is skipped "a higher pack replaces it". |
+| 1.8 i script in a pack | PASS: `sfmod build` refuses it; the loader refuses the zip ("a resource pack may only hold pictures, sounds and fonts (sfpacks/pt_bad_gd/player/player.gd)"). |
+| 4.1 native library | PASS: "contains a native library or program (sfmods/native_test/x.dll)". |
+| 4.2 sf_api 3 | PASS: "needs a newer Sir Fallen Core (SF API 3; this one has 2)". |
+| 4.3 two claim player_tick | PASS: "Uncapped FPS and Chain Test both claim "player_tick"; only one can be on." |
+| 4.4 replaces a protected function | PASS: "Chain Test replaces player.jump_check, which Sir Fallen Core protects (a fix everyone gets)." Wording: it ends "Turn one of them off", odd with one mod. |
+| 4.5 broken packs.gd | PASS: "The resource pack loader (sfboot/packs.gd) is broken and can't be loaded." |
+| 4.6 a file the game has | PASS: "has a file that the game or another mod already has (singletons/steam.gd.remap)". |
+| Level Editor script | PASS (compiles): its autoload preloads `le_online.gd` with the new object-type check; no script errors in any log. The check refusing a level in the game is not tested yet. |
+| Manager 0.4 | PASS: title "Sir Fallen Mod Manager (Next)", mod list from the local server, no key banner. |
+| Manager: import the standalone editor | PASS: 107 files copied into the test save (6 levels, art, movies, settings); `SirFallenLevelEditor` unchanged. |
+| Manager 3.6 profiles | PASS: New ("Speedrun"), mods on per profile, kept after a restart; `profiles.json` right. A save backup is made at each Launch. |
+| Manager Launch | PASS: "Playing with mods" warning first; runtime in `SirFallenModsNext\runtime\25522898`; `sf_launch.json` format 2, edition next, user_dir `SirFallenModdedNext`, server `http://127.0.0.1:8790`; mods downloaded from the list (`source: index`); clean `override.cfg`; loader ok. |
+| Manager 3.5 | PASS: `sf_launch.json` lists code mods, then the pack (`type: pack`). |
+
+Not checked in round 2: the Last launch view (the manager window came to the
+front after a restart, and background clicks pause then), share codes, file
+pickers (local mods, Add mod from file), withdrawn mods, offline mode.
+
 ## Not done yet
 
-1.2a/b in-level checks (reset key, `[chain_test]` log line), 1.3 Stats
-chain, 1.4 feel checks, 1.5 recording/save states, 1.7 refusal with a wrong
-`user_dir`, 1.8 resource packs, Part 2 detail (Practice, Level Editor),
-Part 3 (manager), Part 4 (loader refusals).
+Anything that needs the screen while you use the PC: the look of packs,
+1.2 reset key, 1.4 feel checks, 1.5 recording and save states, Practice,
+the Level Editor in the game (old levels, saving, online, the new download
+check), the manager's Last launch view, share codes and file pickers.
