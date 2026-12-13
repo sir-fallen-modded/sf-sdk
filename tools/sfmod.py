@@ -21,7 +21,8 @@ python3 in WSL from sf-sdk: python3 tools/sfmod.py <command>.
     devreport            read dist/devplay/sf_report.json
     status               what's built, what's in the local index
 
-publish and publish-manager only reach the Pi with --target pi AND SF_ALLOW_PI=1.
+publish and publish-manager never reach the Pi before the launch (PI_PUBLISH_BLOCKED);
+after it, only with --target pi AND SF_ALLOW_PI=1.
 Paths: SF_WORKSPACE, SF_MODS, SF_BASE, SF_VANILLA, SF_FORK, SF_MANAGER,
 SF_PUBLISH_DIR, SF_INDEX_REPO, SF_EDITION (next|live), SF_GAME (api|decompile).
 Nothing here starts Godot or the game.
@@ -83,6 +84,10 @@ USER_DIRS = {"next": "SirFallenModdedNext", "live": "SirFallenModded"}
 LOCAL_SERVER = "http://127.0.0.1:8790"
 
 # --- the old Pi route: only with `--target pi` AND SF_ALLOW_PI=1 (never from an agent)
+# Switched off entirely until the public launch (Frogorian, 2026-12-13): from this
+# workspace it would upload a test-key index that friends' managers refuse.
+# LAUNCH_PLAN.md says when to set it to False.
+PI_PUBLISH_BLOCKED = True
 PI = os.environ.get("SF_PI", "<pi-user>@100.106.153.107")
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "HostKeyAlias=10.0.0.17"]
 PI_MODS_DIR = "sirfallen-levels/mods"
@@ -1192,6 +1197,8 @@ def _target(args):
             t = a.split("=", 1)[1]
     if t not in ("local", "pi"):
         die("--target is local (default) or pi")
+    if t == "pi" and PI_PUBLISH_BLOCKED:
+        die("--target pi is switched off until the public launch (PI_PUBLISH_BLOCKED in tools/sfmod.py; see LAUNCH_PLAN.md).")
     if t == "pi" and os.environ.get("SF_ALLOW_PI") != "1":
         die("--target pi also needs SF_ALLOW_PI=1. It changes what every friend's manager gets; only Frogorian does it.")
     return t

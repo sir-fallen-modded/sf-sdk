@@ -386,6 +386,12 @@ For the online steps the local server from 0.3 must be running.
       level's `.tscn` so one line reads
       `position = Vector2(0, 0) [sub_resource type="GDScript" id="x"]`.
       Download it: refused ("a resource line the check can't read").
+- [ ] **Object types (2026-12-13):** do the same with a line
+      `[node name="x" type="HTTPRequest" parent="."]` added to an uploaded
+      level: download refused ("a kind of object levels can't have
+      (HTTPRequest)"). Uploading that file from the editor is refused by
+      the server too. Every one of your own levels still opens, saves,
+      uploads and downloads (all 24 on this PC pass both checks in Python).
 - [ ] **Boards (needs the Steam gate fix in 1.1):** play your own level to the
       finish: its board (local) shows the time at once, without a 6 s wait.
       Finish a downloaded level: the time reaches the local server's board.
