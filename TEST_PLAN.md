@@ -202,6 +202,11 @@ The engine moved from Core into the mod; the physics code is the same.
   - [ ] moving platforms (ride, jump off with their speed), springs, stomps,
         ice, sand, spikes and orbs at the edge of their reach, death, respawn;
   - [ ] head bumps: you drop at once, no floating; head jump into foot jump.
+  - [ ] wall jump height (fixed 2026-12-14; it was about 2 px too high): the
+        6-block head jump, then hold toward the block and do a full wall jump.
+        Your feet should reach the block's top corner for the foot jump, as at
+        60, not pass above it. A spring bounce should also reach the same height
+        as at 60.
 - [ ] Show FPS on: "N fps" top right under the timer (at the top with the timer
       off); about the rate picked; H hides it.
 - [ ] Held at 60: the opening cutscene at normal speed; Sir Downwell and the
