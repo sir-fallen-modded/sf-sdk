@@ -207,6 +207,9 @@ The engine moved from Core into the mod; the physics code is the same.
         Your feet should reach the block's top corner for the foot jump, as at
         60, not pass above it. A spring bounce should also reach the same height
         as at 60.
+  - [ ] jump timing as at 60 (2026-12-14): every jump press is read on the next
+        60 Hz tick, so head jump into foot jump, bhops and slope jumps need the
+        same timing as at 60. Settings > Display has no Jump Timing row.
 - [ ] Show FPS on: "N fps" top right under the timer (at the top with the timer
       off); about the rate picked; H hides it.
 - [ ] Held at 60: the opening cutscene at normal speed; Sir Downwell and the
