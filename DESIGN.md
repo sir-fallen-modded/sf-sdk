@@ -16,7 +16,8 @@ Mod Manager (Tauri)                       %LOCALAPPDATA%\SirFallenModsNext\   (S
           starts runtime\<buildid>\sir_fallen.exe ++ --sf-launch=...
 
 Godot startup (override.cfg next to the exe):
-  user dir = SirFallenModdedNext (next edition) or SirFallenModded (live)
+  user dir = SirFallenModdedNext (next edition) or SirFallenModded (live);
+             SirFallenModdedAgent when an agent runs devplay (CLAUDECODE=1)
   autoloads: SFBoot, SFCore, <game's, some pointed at the top link of their chain>, <mods'>
 
 SFBoot._init (before any game script runs):

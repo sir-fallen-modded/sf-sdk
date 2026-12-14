@@ -81,6 +81,10 @@ INDEX_REPO = os.path.abspath(os.environ.get("SF_INDEX_REPO", os.path.join(WORKSP
 # next = this workspace (SirFallenModdedNext, local server); live = the real names at launch.
 EDITION = os.environ.get("SF_EDITION", "next")
 USER_DIRS = {"next": "SirFallenModdedNext", "live": "SirFallenModded"}
+# An agent (Claude Code sets CLAUDECODE=1; sfmod.ps1 passes it on as SF_AGENT=1)
+# gets a save folder of its own, so SirFallenModdedNext is only ever Frogorian's.
+AGENT_USER_DIR = "SirFallenModdedAgent"
+AGENT = os.environ.get("SF_AGENT") == "1" or os.environ.get("CLAUDECODE") == "1"
 LOCAL_SERVER = "http://127.0.0.1:8790"
 
 # --- the old Pi route: only with `--target pi` AND SF_ALLOW_PI=1 (never from an agent)
@@ -1484,6 +1488,10 @@ DEVPLAY = os.path.join(DIST, "devplay")
 def user_dir():
     if EDITION not in USER_DIRS:
         die("SF_EDITION is next or live")
+    if AGENT:
+        if EDITION != "next":
+            die("An agent only runs the next edition, with its own save (%s)." % AGENT_USER_DIR)
+        return AGENT_USER_DIR
     return USER_DIRS[EDITION]
 
 

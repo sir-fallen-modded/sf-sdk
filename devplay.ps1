@@ -13,6 +13,10 @@
 # copy of your Steam save. It refuses to run if devprep wrote anything else, so
 # it can never seed or touch the friends-test %APPDATA%\SirFallenModded.
 # Your Steam save is never written.
+#
+# Run by an agent (Claude Code sets CLAUDECODE=1), it uses the agent's own save,
+# %APPDATA%\SirFallenModdedAgent (fresh, not seeded), and SirFallenModdedNext
+# (Frogorian's) is checked to be untouched like the others.
 
 param([switch]$Report, [switch]$NoBuild, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Mods)
 
@@ -20,11 +24,15 @@ $ErrorActionPreference = 'Stop'
 $sdk = $PSScriptRoot
 $dev = Join-Path $sdk 'dist\devplay'
 $appId = '2880990'
-$nextDir = 'SirFallenModdedNext'
+$agent = $env:CLAUDECODE -eq '1' -or $env:SF_AGENT -eq '1'
+$nextDir = if ($agent) { 'SirFallenModdedAgent' } else { 'SirFallenModdedNext' }
 
 $save = Join-Path $env:APPDATA 'SirFallen'
-# The saves that must never change: the Steam save and the friends-test modded save.
-$guarded = @($save, (Join-Path $env:APPDATA 'SirFallenModded'))
+# The saves that must never change: the Steam save and the friends-test modded
+# save, and for an agent also Frogorian's own test save.
+$guardedNames = @('SirFallen', 'SirFallenModded') + $(if ($agent) { @('SirFallenModdedNext') } else { @() })
+$guarded = @($guardedNames | ForEach-Object { Join-Path $env:APPDATA $_ })
+$guardLabel = 'Saves untouched (' + ($guardedNames -join ', ') + ')'
 $hashFile = Join-Path $dev 'steam_save_hashes.json'
 function Get-SaveHashes {
     $h = @{}
@@ -40,8 +48,8 @@ if ($Report) {
         $before = @{}; (Get-Content $hashFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $before[$_.Name] = $_.Value }
         $now = Get-SaveHashes
         $changed = @($now.Keys | Where-Object { $before[$_] -ne $now[$_] }) + @($before.Keys | Where-Object { -not $now.ContainsKey($_) })
-        if ($changed.Count -eq 0) { Write-Host ('{0,-44} PASS  {1} files identical' -f 'Saves untouched (SirFallen, SirFallenModded)', $before.Count) }
-        else { Write-Host ('{0,-44} FAIL  {1}' -f 'Saves untouched (SirFallen, SirFallenModded)', ($changed -join ', ')) -ForegroundColor Red }
+        if ($changed.Count -eq 0) { Write-Host ('{0,-44} PASS  {1} files identical' -f $guardLabel, $before.Count) }
+        else { Write-Host ('{0,-44} FAIL  {1}' -f $guardLabel, ($changed -join ', ')) -ForegroundColor Red }
     }
     Write-Host "Game log: $env:APPDATA\$nextDir\logs\godot.log"
     exit
@@ -70,7 +78,7 @@ if ($cfgBytes.Length -ge 3 -and $cfgBytes[0] -eq 0xEF -and $cfgBytes[1] -eq 0xBB
 $launch = Get-Content (Join-Path $dev 'sf_launch.json') -Raw | ConvertFrom-Json
 $cfg = Get-Content (Join-Path $dev 'override.cfg') -Raw
 if ([string]$launch.user_dir -ne $nextDir -or -not $cfg.Contains("custom_user_dir_name=""$nextDir""")) {
-    throw "devplay only runs the next edition ($nextDir), but dist\devplay says '$($launch.user_dir)'. Run devprep without SF_EDITION=live. Stopping: this workspace never uses %APPDATA%\SirFallenModded."
+    throw "devplay runs only with $nextDir, but dist\devplay says '$($launch.user_dir)'. Run devprep again through sfmod.ps1 (an agent's devprep must say SirFallenModdedAgent) and without SF_EDITION=live. Stopping before the game starts."
 }
 
 # The Steam install (read only)
@@ -92,7 +100,8 @@ Get-ChildItem $game -File | Where-Object { $_.Extension -in '.exe', '.dll' } | F
 # The modded save: made once from a copy of the Steam save.
 $modSave = Join-Path $env:APPDATA $nextDir
 $hasAccount = (Test-Path $modSave) -and (Get-ChildItem $modSave -Directory | Where-Object { $_.Name -match '^\d+$' })
-if (-not $hasAccount -and (Test-Path $save)) {
+# An agent's save is never seeded: it starts as a fresh profile.
+if (-not $agent -and -not $hasAccount -and (Test-Path $save)) {
     New-Item -ItemType Directory -Force $modSave | Out-Null
     Get-ChildItem $save -Directory | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { Copy-Item $_.FullName (Join-Path $modSave $_.Name) -Recurse }
     if ((Test-Path "$save\settings.cfg") -and -not (Test-Path "$modSave\settings.cfg")) { Copy-Item "$save\settings.cfg" $modSave }

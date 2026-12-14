@@ -4,16 +4,20 @@ The rules in `C:\Coding\Sir Fallen\AGENTS.md` apply here too.
 
 ## Running the game: only devplay, only the test save
 
-Since 2026-12-13 agents may run the game **only** through `devplay.ps1` (or
-the Next manager's Play button), which runs a copy of the exe with the save in
-`%APPDATA%\SirFallenModdedNext` (the test save). Follow the steps in
+Since 2026-12-13 agents may run the game **only** through `devplay.ps1`,
+which runs a copy of the exe with the save in `%APPDATA%\SirFallenModdedAgent`
+(the agents' test save; devplay and `sfmod.ps1` pick it from `CLAUDECODE=1`).
+`%APPDATA%\SirFallenModdedNext` is Frogorian's: never write to it or launch
+with it, and run `devprep` only through `sfmod.ps1`, never `python3 sfmod.py`
+in WSL directly. Follow the steps in
 `C:\Coding\Sir Fallen\AGENTS.md` ("The one exception"): check
 `sf_report.json` right after start, run `.\devplay.ps1 -Report` after every
 run, and stop everything if "Saves untouched" isn't PASS.
 
 Never: the Steam folder's exe, the friends-test runtime
 (`%LOCALAPPDATA%\SirFallenMods\runtime\`), `mod-poc\launch.ps1`, any Godot
-binary, or writing to `%APPDATA%\SirFallen` / `%APPDATA%\SirFallenModded`.
+binary, or writing to `%APPDATA%\SirFallen` / `%APPDATA%\SirFallenModded` /
+`%APPDATA%\SirFallenModdedNext`.
 
 ## Fine to run
 
