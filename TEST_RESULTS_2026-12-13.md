@@ -180,3 +180,30 @@ Found:
 - **Agent limits:** folder pickers (Add mod folder) can't be used by an agent (the computer-use safety check allows typing only in a "File name" box); left for Frogorian.
 
 Still not done: Add mod folder (and a dev folder re-zipped on Play), the platform reset key, withdrawn mods and offline/busy notices on screen, feel, sound, controller, a DLC-less account.
+
+## Seventh round: the fixes (same day)
+
+Core, Level Editor, TAS, Practice; local server; Steam connected. "Saves
+untouched" passed after every launch (519 files).
+
+| Fix | Result |
+|---|---|
+| Pause menu crowding | PASS: in an editor level played from My levels (Back to Editor + TAS + Level Editor + Mods: 10 buttons) the buttons sit closer together and "Quit Game" is above the Helpful Guide box. With 9 buttons the spacing stays as before. |
+| Overlays over the pause menu | PASS: "TAS: OFF" and Practice's blue/orange numbers show in the level and are gone while the pause menu is open. |
+| TAS button on public levels | PASS: on test2 from Online the pause menu has "Back to Public levels" and no TAS button. |
+| "Different editor version" | PASS: test2 (le_version 0.3.1, from the local server) plays with no warning. |
+| Refusal wording | PASS: Chain Test replacing player.jump_check ends "Turn Chain Test off in the mod manager."; two mods claiming player_tick still end "Turn one of them off". |
+| Launch with a clash | PASS (manager preview in a browser, in-memory sample data): Launch puts "Claim Test can't run together with Multiplayer." in the status line and no "Playing with mods" notice opens. |
+| Remove local copy | PASS (same preview): removing the only copy of Claim Test takes it out of the profile; status "Removed the local copy. There's no other copy, so it's out of your profiles too."; no "isn't available" error. |
+
+Logs: no script errors; the "Signal ... is already connected" lines are the
+same as in earlier runs (the game's own).
+
+Left as they are:
+- **Finish time vs board (1 ms):** the game's own timer text and its whole-ms
+  score round differently; the same happens on the game's boards.
+- **Front wall after a save-state load:** the building's trigger only runs on the
+  next physics step, which frame-step holds back.
+- **v1 warning twice:** only in the raw report; the manager shows it once.
+- **Renaming on a new server:** needs the old name there; a server-side change
+  for later.
