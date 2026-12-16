@@ -4,7 +4,7 @@
 Godot. Frogorian runs every step.
 
 This is the one plan. It merges:
-`sf-sdk/TEST_PLAN.md` (Wave 1, loader + Core), `sf-sdk/TEST_PLAN_packs.md`,
+`sf-sdk/TEST_PLAN.md` (Wave 1, loader + Mod API), `sf-sdk/TEST_PLAN_packs.md`,
 `sf-mod-manager/TEST_PLAN_manager.md` and `mods/<id>/TEST_PLAN_<id>.md` for
 core, tas, practice, uncapped_fps, unlock_everything and level_editor. Those
 files stay, with a line at the top pointing here. The friends-test stages that
@@ -33,11 +33,11 @@ Step ids (like **1.2**) make it easy to say which step.
 - `sfmod build all`: all 7 build. The zips are byte for byte the same whether
   sfmod reads the decompile or `game_api.json` (what outside modders have).
 - Final review (2026-12-12): `sfmod build all` twice gives the same zips;
-  every link function that overrides a game function (78, all mods, Core's
+  every link function that overrides a game function (78, all mods, Mod API's
   steam.gd link included) has the game's parameters, defaults and return type
-  (a script against `game_api.json`); no mod but Core ships a file at a game
+  (a script against `game_api.json`); no mod but Mod API ships a file at a game
   path. Server tests 56 OK, index tests 74 OK (`-W error`).
-- Not checked: any GDScript (loader, Core, mods) actually running, the
+- Not checked: any GDScript (loader, Mod API, mods) actually running, the
   manager's window, the game.
 
 ---
@@ -81,14 +81,14 @@ In PowerShell, from `public\sf-mod-manager`:
 ```powershell
 npm install
 npm run set-keys      # copies the TEST mod-list key (sf-sdk\keys\mods_public.pem)
-npm run sync-sdk      # takes sf-sdk\loader\sfboot\*.gd and dist\core-1.0.0.zip
+npm run sync-sdk      # takes sf-sdk\loader\sfboot\*.gd and dist\modapi-1.0.0.zip
 npm run tauri dev
 ```
-Run `npm run sync-sdk` again after every `sfmod build core` or loader change.
+Run `npm run sync-sdk` again after every `sfmod build modapi` or loader change.
 - [ ] The window title says **Sir Fallen Mod Manager (Next)**.
 - [ ] Settings > Modded save shows `...\SirFallenModdedNext`.
 - [ ] Mods lists Unlock Everything, Practice, Level Editor, TAS, Uncapped FPS
-      and the Example Pack from the local server. Core isn't listed (it's
+      and the Example Pack from the local server. Mod API isn't listed (it's
       built in). No "no mod-index key" banner.
 - Wrong title or folder? Stop. Send a screenshot; don't press Play.
 - Empty list? Send the server window's output and a screenshot.
@@ -107,7 +107,7 @@ step names it.
 
 # Part 1. Highest risk first
 
-### 1.1 First launch: Core only (UNTESTED)
+### 1.1 First launch: Mod API only (UNTESTED)
 Everything else needs this. All mods and packs off.
 - [ ] Play. The warning about achievements and leaderboards shows first. The
       game reaches the title ("Sir Modded") and a level.
@@ -133,16 +133,16 @@ Everything else needs this. All mods and packs off.
       `upload_leaderboard_score` and `upload_chained_score`; `gated` still
       has `setAchievement`, `steam_set_stat_int`, `upload_ghost`,
       `host_lobby`, `join_lobby`; `guarded` is empty. (Before the fix the
-      gate also sat on top of Core's uploads and `find_leaderboard`, so a
+      gate also sat on top of Mod API's uploads and `find_leaderboard`, so a
       level editor level's board never got times and waited on a refresh.)
       The challenge-level step above still sends nothing to Steam
-      (`blocked_calls` shows `upload_leaderboard_score` blocked by Core).
+      (`blocked_calls` shows `upload_leaderboard_score` blocked by Mod API).
 - Game doesn't start, or a message box? Send the box's text plus the usual.
 
 ### 1.2 Two links on one game script (SPEC 15.1) (UNTESTED)
 The whole design rests on this.
 
-**a) Core + Unlock Everything** (use a fresh `SirFallenModdedNext` save, or
+**a) Mod API + Unlock Everything** (use a fresh `SirFallenModdedNext` save, or
 one with no reunions yet: rename the folder first, the manager makes a new copy).
 - [ ] Turn on Unlock Everything only. Play.
 - [ ] `sf_report.json` `chains`: `res://items/moving_platform.gd` and
@@ -152,15 +152,15 @@ one with no reunions yet: rename the folder first, the manager makes a new copy)
       worse.
 - [ ] In a level with moving platforms, the platform reset key works with no
       reunion found yet (Unlock Everything's link).
-- [ ] Core's part still works: in a level editor level, a moving platform
-      placed upside down or sideways behaves as before (Core's link).
+- [ ] Mod API's part still works: in a level editor level, a moving platform
+      placed upside down or sideways behaves as before (Mod API's link).
 - [ ] Turn the mod off (same save, no reunions): the reset key does nothing.
 
 **b) chain_test** (Unlock Everything off).
 - [ ] Add mod folder `chain_test`, turn it on, play a level with a moving platform.
-- [ ] `godot.log` has `[chain_test] moving_platform._ready ran on top of Core's`.
+- [ ] `godot.log` has `[chain_test] moving_platform._ready ran on top of Mod API's`.
 - [ ] The reset key works at once; editor levels' moving platforms behave as before.
-- [ ] Report: chain `core, chain_test`; info "Sir Fallen Core and Chain Test
+- [ ] Report: chain `core, chain_test`; info "Sir Fallen Mod API and Chain Test
       both change moving_platform._ready; both changes run."; a "no depth hint"
       warning (the manager zipped a folder) is fine.
 
@@ -173,7 +173,7 @@ one with no reunions yet: rename the folder first, the manager makes a new copy)
 
 ### 1.3 Two links on an autoload: Stats (SPEC 15.2) (UNTESTED)
 - [ ] Add mod folder `chain_test_stats`, turn it on (chain_test off). Play.
-- [ ] `godot.log` has `[chain_test_stats] on top of Core's Stats link (dev_mode = false)`.
+- [ ] `godot.log` has `[chain_test_stats] on top of Mod API's Stats link (dev_mode = false)`.
 - [ ] Report: `chains["res://singletons/stats.gd"]` is `core, chain_test_stats`;
       the `Stats` autoload in `autoloads` points at chain_test_stats's file.
 - [ ] With Practice also on: practice's dev mode (`Stats.dev_mode`) still works.
@@ -184,7 +184,7 @@ one with no reunions yet: rename the folder first, the manager makes a new copy)
   the link under it" or "did not compile"; send the usual.
 
 ### 1.4 Uncapped FPS: the sub-tick engine through the tick hook (SPEC 15.4) (UNTESTED)
-The engine moved from Core into the mod; the physics code is the same.
+The engine moved from Mod API into the mod; the physics code is the same.
 - [ ] Turn on Uncapped FPS only. Play. Report: `claims.player_tick` is
       `uncapped_fps`; `registrations.uncapped_fps` has `player_tick`;
       `after_startup.tick_owner` is `uncapped_fps`; no warning about
@@ -249,7 +249,7 @@ On an account that owns the DLCs and, if you can, one that doesn't.
       Phoenix stays locked, the gold armour is locked again, and the report's
       `warnings` says "Paid DLC this account doesn't own was locked again".
 - Question for Frogorian: should the gold armour stay in the guard?
-  (`GUARD_GOLD_ARMOUR` in `mods/core/res/sfmods/core/sf_core.gd`.)
+  (`GUARD_GOLD_ARMOUR` in `mods/modapi/res/sfmods/modapi/mod_api.gd`.)
 - Fails? Say which account, which DLCs it owns, and send the usual.
 
 ### 1.7 The save folder comes from the launch file (SPEC 15.8) (UNTESTED)
@@ -312,19 +312,19 @@ had already loaded and that were changed in place), `skipped` (and why),
 - [ ] One press of H hides every mod's HUD; the next shows it again. The
       choice survives a restart.
 
-### 2.2 Core (UNTESTED)
+### 2.2 Mod API (UNTESTED)
 - [ ] **Bhop Fix is built in:** a very quick jump tap always gives a short hop,
       also on the frame of landing. A held jump is full height. Walls and
       slopes feel as before. There is no Bhop Fix mod.
-- [ ] **Mods pages:** Pause > Mods lists the mods that are on (Core hidden).
+- [ ] **Mods pages:** Pause > Mods lists the mods that are on (Mod API hidden).
       Up/Down (keyboard and controller) move through the list and Back, never
       onto a pause button behind the page. Each mod's page lists its real
       keys. Esc and Back return, with the entry highlighted.
 - [ ] No Multiplayer button in the pause menu; no Online tab in Settings.
 - [ ] **Jumpable cannonball:** in a level editor level, a cannon set to
-      jumpable fires blue balls you can bounce on (`le_ball_top.gd` is in Core now).
+      jumpable fires blue balls you can bounce on (`le_ball_top.gd` is in Mod API now).
 - [ ] **A friends-test (v1) mod:** add an old v1 mod zip as a local mod. The
-      game still starts; `warnings` says it "is made for the old Core
+      game still starts; `warnings` says it "is made for the old Mod API
       (sf_api 1)" and it registers nothing. (Optional.)
 
 ### 2.3 TAS (UNTESTED)
@@ -366,7 +366,7 @@ had already loaded and that were changed in place), `skipped` (and why),
 ### 2.6 Level Editor (UNTESTED)
 For the online steps the local server from 0.3 must be running.
 - [ ] Level Editor only. Report: `registrations.level_editor` has
-      `pause_button`; no SFCore warnings.
+      `pause_button`; no ModAPI warnings.
 - [ ] Pause menu: "Level Editor" after Customization (after "TAS" if on), then
       "Mods". It opens the level select. No "Update" button. Its Mods page
       lists the editor's keys.
@@ -432,7 +432,7 @@ For the online steps the local server from 0.3 must be running.
 - [ ] Restart: the notice doesn't come back. Add mod from file with that zip:
       refused.
 - [ ] A profile that had `bhop_fix`: dropped, with "Bhop Fix is now part of
-      Sir Fallen Core." once.
+      Sir Fallen Mod API." once.
 
 ### 3.3 Overlaps and claims (SPEC 5, 6)
 - [ ] Two test mods that both claim `player_tick`: the Mods page shows the
@@ -446,7 +446,7 @@ For the online steps the local server from 0.3 must be running.
 ### 3.4 Local mods (SPEC 8)
 - [ ] Add mod from file the first time: the "haven't been reviewed" warning,
       once. A good zip: added, on, red **Local – not reviewed** tag.
-- [ ] A zip with a `.dll`, a `../` name, or `sfmods/core/`: refused with the reason.
+- [ ] A zip with a `.dll`, a `../` name, or `sfmods/modapi/`: refused with the reason.
 - [ ] Add mod folder on `public\mods\<some mod>`: the path is shown. Change a
       file, Play: the change is in the game (re-zipped into `SirFallenModsNext\dev\`).
 - [ ] A folder with a junction inside `res\`: refused ("link or junction").
@@ -483,10 +483,10 @@ For the online steps the local server from 0.3 must be running.
       an empty `res\sfmods\chain_test\x.dll`, Add mod folder, Play: stopped
       with "contains a native library or program (...x.dll)" (by the manager
       or the loader).
-- [ ] `"sf_api": 3` in a test mod's manifest: "needs a newer Sir Fallen Core".
+- [ ] `"sf_api": 3` in a test mod's manifest: "needs a newer Sir Fallen Mod API".
 - [ ] Two mods with `"claims": ["player_tick"]`: "both claim".
 - [ ] `"replaces": ["jump_check"]` on `res://player/player.gd`: "Sir Fallen
-      Core protects".
+      Mod API protects".
 - [ ] **Broken packs.gd (Wave 3):** with a pack on, Play once, then quit. Add
       a line `this is not gdscript` at the top of
       `runtime\<build>\sfboot\packs.gd` and start `runtime\<build>\sir_fallen.exe`
@@ -504,7 +504,7 @@ too.)
 
 # Part 5. Friends-test features still work (UNTESTED)
 
-Quick checks of what the fork added, now in Core and the Level Editor.
+Quick checks of what the fork added, now in Mod API and the Level Editor.
 - [ ] Title: after Neverknow's card it reads **Sir Modded**, centred, then
       fades as before.
 - [ ] Turned decoration: hold a long decoration, R: the outline turns with it.

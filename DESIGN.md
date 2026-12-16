@@ -2,7 +2,7 @@
 
 The Steam build (since 25 Sep 2026, build 25522898) is **Godot 4.7.0 with an
 encrypted pack**. Mods can't ship whole copies of game scripts. They change the
-game by **extending** its scripts, and by hooking into **Sir Fallen Core**.
+game by **extending** its scripts, and by hooking into **Sir Fallen Mod API**.
 
 The shared formats are in [../SPEC.md](../SPEC.md). This file says how the
 pieces work and why. Test steps: [TEST_PLAN.md](TEST_PLAN.md).
@@ -18,7 +18,7 @@ Mod Manager (Tauri)                       %LOCALAPPDATA%\SirFallenModsNext\   (S
 Godot startup (override.cfg next to the exe):
   user dir = SirFallenModdedNext (next edition) or SirFallenModded (live);
              SirFallenModdedAgent when an agent runs devplay (CLAUDECODE=1)
-  autoloads: SFBoot, SFCore, <game's, some pointed at the top link of their chain>, <mods'>
+  autoloads: SFBoot, ModAPI, <game's, some pointed at the top link of their chain>, <mods'>
 
 SFBoot._init (before any game script runs):
   1. read sf_launch.json, then check the save folder it names is the one in use
@@ -26,7 +26,7 @@ SFBoot._init (before any game script runs):
   3. check the mods together (API level, claims, replaced functions)
   4. resource packs (sfboot/packs.gd): before any chain, so game scripts
      the chains compile preload the packs' files (packs.gd names no game script)
-  5. the lower links of every autoload chain (Core's Stats link under a mod's)
+  5. the lower links of every autoload chain (Mod API's Stats link under a mod's)
   6. Steam gate on top of the game's steam.gd (loading it compiles the top
      links of the autoloads it names: Stats, SaveAndLoad, MPManager, RaceManager)
   7. chain the rest of the mods' extensions, game script by game script
@@ -39,7 +39,7 @@ SFBoot._init (before any game script runs):
 |---|---|---|
 | Loader | `loader/sfboot/boot.gd` | Ships inside the manager. Safety, mounting, gate, chains, report |
 | Packs | `loader/sfboot/packs.gd` | Resource packs (area E). boot.gd calls it only when a pack is on |
-| Core | `../mods/core` | Always on, ships inside the manager. The SF API (`sf_core.gd`), the fork's game-script changes as links (`ext/`, generated), the Bhop Fix, the paid-DLC guard, the Mods pages, leaderboard routing |
+| Mod API | `../mods/modapi` | Always on, ships inside the manager. The SF API (`mod_api.gd`), the fork's game-script changes as links (`ext/`, generated), the Bhop Fix, the paid-DLC guard, the Mods pages, leaderboard routing |
 | Mods | `../mods/<id>` | One git repo each. Files, autoloads, links on game scripts, SF API registrations |
 | SDK tool | `tools/sfmod.py` (+ `sfmodlib.py`) | convert, sync, check, order, build, keygen, index, publish, devprep, devreport |
 | Tests | `tests/` | `python3 -m unittest discover -s tests` in WSL |
@@ -62,17 +62,17 @@ It defines only what it changes. Several mods may extend the same game script.
 Their links form a **chain**:
 
 ```
-game's moving_platform.gd ← Core's link ← Unlock Everything's link
+game's moving_platform.gd ← Mod API's link ← Unlock Everything's link
 ```
 
 How the loader builds a chain:
-- Links go in load order. Core is always first, so Core's links are at the bottom.
+- Links go in load order. Mod API is always first, so Mod API's links are at the bottom.
 - Each link is compiled, checked to sit on the link below it, then it **takes
   over the game script's path**. The next link's `extends "<path>"` then finds it.
   Godot Mod Loader does the same in Godot 4.
 - A link's function that also exists further down must call `super()`, unless
   the manifest lists it in `replaces`. Later links run first; `super()` goes down
-  to Core and then the game.
+  to Mod API and then the game.
 - Names a link adds start with `<mod id>_`, so two mods can't clash.
 
 Order of the chains:
@@ -85,14 +85,14 @@ Order of the chains:
   in first.
 - While the lower links go in, each stacked autoload's ProjectSettings entry
   points at the link being installed (its bottom link at first), and is put
-  back right after. Core's Stats link names `Stats`, `SFCore` and
-  `RaceManager`, and those name `Stats` again: without this, compiling Core's
+  back right after. Mod API's Stats link names `Stats`, `ModAPI` and
+  `RaceManager`, and those name `Stats` again: without this, compiling Mod API's
   link compiled the mod's top link too, on the game's script. Godot creates
   the autoload nodes from the list it read at start, so the nodes still get
   the top link. (Agent test 1.3, 2026-12-13: reorder alone, or this alone,
   still fails; both together pass.)
 - The **top link of an autoload chain keeps its own path**. override.cfg points
-  the autoload at it, so members Core adds (`Stats.dev_mode`) type-check.
+  the autoload at it, so members Mod API adds (`Stats.dev_mode`) type-check.
 - **Then the other game scripts, parents before children.** A script's depth comes from the
   decompile (`depth`, written by `sfmod build`). Reading it from the live game
   would compile the script, and its parent, too early. A zip without depth
@@ -105,7 +105,7 @@ Order of the chains:
 Godot's type checker reads a link's `extends "res://singletons/stats.gd"` as
 the **game's** script, not the link that took over that path. So inside a
 link, plain names work only for the game's members and the link's own.
-Members a lower link adds (Core's `Stats.dev_mode`, another mod's
+Members a lower link adds (Mod API's `Stats.dev_mode`, another mod's
 `<id>_...`) must be read by name: `get("dev_mode")`, `call("x_f")`, or through
 the SF API. At run time the link still sits on the whole chain, and `super()`
 goes down through every link. Other scripts naming the autoload
@@ -113,11 +113,11 @@ goes down through every link. Other scripts naming the autoload
 
 Refused before anything compiles:
 - extending a `class_name` script (it breaks every script that inherits from it
-  in this Godot build). Core replaces `level_base.gd` and `level.gd` whole
+  in this Godot build). Mod API replaces `level_base.gd` and `level.gd` whole
   instead, and puts the hooks mods need into them;
-- extending `steam.gd` (Core only);
-- two mods replacing one function, or a mod replacing a function Core protects
-  (`protected` in Core's manifest: the Bhop Fix functions);
+- extending `steam.gd` (Mod API only);
+- two mods replacing one function, or a mod replacing a function Mod API protects
+  (`protected` in Mod API's manifest: the Bhop Fix functions);
 - two mods claiming one thing, two mods adding one autoload.
 
 Fallback if chaining two links fails in Frogorian's test (SPEC 2.1): rewrite the
@@ -134,7 +134,7 @@ lists each chain and who changes which function, plus findings:
   being declared, a declared override doesn't call `super()`;
 - error: the refusals above. The manager blocks Play; the loader stops.
 
-## Core's SF API (`SFCore`, sf_api 2)
+## Mod API's SF API (`ModAPI`, sf_api 2)
 
 Mods register from their own autoload's `_ready()`. Every call takes the mod id
 first, so the report says who registered what (`registrations`). Highest
@@ -153,22 +153,22 @@ priority is asked first; ties go by load order.
 - **Claims and reserved actions**: `dev_console_key` (the ` key) and
   `player_tick`. Reserved actions lose their keys after every bind pass.
 
-Core's own game-script changes call the API instead of naming a mod. They are
+Mod API's own game-script changes call the API instead of naming a mod. They are
 generated: change `tools/convert_rules.json` and run `sfmod convert`. Never edit
-`mods/core/res/sfmods/core/ext/` or the level replacements by hand.
+`mods/modapi/res/sfmods/modapi/ext/` or the level replacements by hand.
 
-**Mods made for sf_api 1** still load, but nothing registers them: Core has
-no bridge and no stub autoloads any more (removed in Wave 2). SFCore adds a
+**Mods made for sf_api 1** still load, but nothing registers them: Mod API has
+no bridge and no stub autoloads any more (removed in Wave 2). ModAPI adds a
 report warning that such a mod registers nothing. Frogorian's mods all use the SF
 API now; the sub-tick engine lives in Uncapped FPS (`sfmods/uncapped_fps/subtick.gd`).
-Core never names a mod's autoload (`sfmod check` refuses it), so it works
+Mod API never names a mod's autoload (`sfmod check` refuses it), so it works
 whatever mods are off.
 
-## Always on in Core
+## Always on in Mod API
 
 - **Bhop Fix.** A quick jump tap is always cut short, even when the press and
   release land in the same frame. No mod, no flag. The old `bhop_fix` id is retired.
-- **Paid-DLC guard.** On every scene change and before `level_loaded`, Core puts
+- **Paid-DLC guard.** On every scene change and before `level_loaded`, Mod API puts
   `phoenix_dlc`, `items.dlc_door` and `armors.gold` back to what Steam says this
   account owns. Mods can't extend `steam.gd`, so they can't fake the answer.
   (Whether `armors.gold` belongs in it is Frogorian's call: `GUARD_GOLD_ARMOUR`.)
@@ -179,11 +179,11 @@ The gate sits directly on the game's `steam.gd`, under everything. Blocked (and
 logged): achievements and stat writes, every score and ghost upload, file shares,
 lobbies, `auto_online_connect`. Still working: leaderboard reads, names, the
 overlay, presence, screenshots. `find_leaderboard` is find-or-create on Steam:
-Core's Steam link answers `custom…` boards itself (never calling the game's
-code for them). The gate leaves to Core's link the write methods it defines
+Mod API's Steam link answers `custom…` boards itself (never calling the game's
+code for them). The gate leaves to Mod API's link the write methods it defines
 itself (`gate_delegated_to_core` in the report: the two uploads, which go to a
 mod's board provider or are blocked there, and `find_leaderboard`); it gates
-the rest. Mods reach boards through `SFCore.register_board_provider`.
+the rest. Mods reach boards through `ModAPI.register_board_provider`.
 
 ## Saves
 
@@ -196,9 +196,9 @@ the rest. Mods reach boards through `SFCore.register_board_provider`.
 
 - Before mounting a zip the loader lists it: no `..`, no absolute paths, no
   native libraries or programs (`.dll .so .dylib .gdextension .gdnlib .pck .exe
-  .bat .cmd .ps1 .sh`), no files under `sfboot/`, and (every mod but Core) no
+  .bat .cmd .ps1 .sh`), no files under `sfboot/`, and (every mod but Mod API) no
   file the game or an earlier mod already has. A resource pack may only hold
-  pictures, sounds and fonts. Each id once; Core first.
+  pictures, sounds and fonts. Each id once; Mod API first.
 - `sfmod build` zips are reproducible: fixed timestamps, sorted entries,
   `built` from the commit date. Files starting with `.` (except
   `.godot/imported/`) and `*.uid` files are left out.
@@ -215,8 +215,8 @@ the rest. Mods reach boards through `SFCore.register_board_provider`.
   `--target pi` and `SF_ALLOW_PI=1`, and only Frogorian does that.
 - `check` runs the scanner from `sf-mods-index/scanner` when it is next door,
   else the copy in `tools/sfscan` (`sfmod vendor-scanner` copies the committed
-  files and records the commit and sha256s in `VENDORED.txt`). Scanner errors are only warnings for v1 manifests and for Core
-  (Core's `scan_allow.json` is Frogorian's own list).
+  files and records the commit and sha256s in `VENDORED.txt`). Scanner errors are only warnings for v1 manifests and for Mod API
+  (Mod API's `scan_allow.json` is Frogorian's own list).
 
 ## Three copies of the game's code
 
@@ -233,7 +233,7 @@ decompile again, point `SF_VANILLA` at it, run `convert`, resolve what it lists.
 ## Old levels and moved game files
 
 Levels saved before the game moved a file still point at the old path.
-- Moved game files get a `.remap` in Core at the old path, pointing straight at
+- Moved game files get a `.remap` in Mod API at the old path, pointing straight at
   the `.gdc` (Godot follows only one remap). Only for scripts without
   `class_name`. Example: `levels/challenges/challenge.gd` →
   `levels/sub_levels/challenge.gdc`.

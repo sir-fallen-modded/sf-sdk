@@ -13,7 +13,7 @@ import sfmodlib as L  # noqa: E402
 def v2(**kw):
     m = {"manifest": 2, "id": "my_mod", "name": "My Mod", "version": "1.0.0", "description": "Does a thing.",
          "authors": ["someone"], "licence": "MIT", "source": "https://example.com/my_mod", "sf_api": 2,
-         "requires": {"core": ">=1.0.0"}}
+         "requires": {"modapi": ">=1.0.0"}}
     m.update(kw)
     return m
 
@@ -47,7 +47,7 @@ class ReadV1(unittest.TestCase):
     def test_v1_extensions_only_core(self):
         errs, _ = L.validate({"id": "x", "name": "X", "version": "1.0.0", "description": "d",
                               "extensions": [{"target": "res://a.gd"}]})
-        self.assertTrue(any("only Core" in e for e in errs))
+        self.assertTrue(any("only Mod API" in e for e in errs))
 
 
 class ValidateV2(unittest.TestCase):
@@ -62,7 +62,7 @@ class ValidateV2(unittest.TestCase):
 
     def test_sf_api_too_new(self):
         errs, _ = L.validate(v2(sf_api=3))
-        self.assertTrue(any("newer than Core" in e for e in errs))
+        self.assertTrue(any("newer than Mod API" in e for e in errs))
 
     def test_order_warns(self):
         errs, warns = L.validate(v2(order=2))
@@ -74,8 +74,8 @@ class ValidateV2(unittest.TestCase):
         self.assertTrue(any("colour" in w for w in warns))
 
     def test_load_before_core(self):
-        errs, _ = L.validate(v2(load_before=["core"]))
-        self.assertIn("My Mod can't load before Sir Fallen Core.", errs)
+        errs, _ = L.validate(v2(load_before=["modapi"]))
+        self.assertIn("My Mod can't load before Sir Fallen Mod API.", errs)
 
     def test_pack_with_code_fields(self):
         errs, _ = L.validate(v2(type="pack", autoloads=[{"name": "X", "path": "res://x.gd"}]))
@@ -83,14 +83,14 @@ class ValidateV2(unittest.TestCase):
 
     def test_core_only_fields(self):
         errs, _ = L.validate(v2(protected=["res://player/player.gd:jump"]))
-        self.assertTrue(any("Core only" in e for e in errs))
+        self.assertTrue(any("Mod API only" in e for e in errs))
 
     def test_unknown_claim(self):
         errs, _ = L.validate(v2(claims=["the_moon"]))
         self.assertTrue(errs)
 
     def test_bad_range(self):
-        errs, _ = L.validate(v2(requires={"core": "newest"}))
+        errs, _ = L.validate(v2(requires={"modapi": "newest"}))
         self.assertTrue(errs)
 
     def test_steam_target(self):
@@ -126,16 +126,16 @@ class Overlaps(unittest.TestCase):
                                 lambda t: GAME.get(t, set()))
 
     def core(self):
-        return {"id": "core", "name": "Sir Fallen Core", "extensions": [
-            {"target": "res://items/moving_platform.gd", "script": "res://sfmods/core/ext/items/moving_platform.gd",
+        return {"id": "modapi", "name": "Sir Fallen Mod API", "extensions": [
+            {"target": "res://items/moving_platform.gd", "script": "res://sfmods/modapi/ext/items/moving_platform.gd",
              "overrides": ["_ready"]},
-            {"target": "res://player/player.gd", "script": "res://sfmods/core/ext/player/player.gd",
+            {"target": "res://player/player.gd", "script": "res://sfmods/modapi/ext/player/player.gd",
              "overrides": ["jump_check", "_apply_jump_release_cut"]}],
             "protected": ["res://player/player.gd:jump_check", "res://player/player.gd:_apply_jump_release_cut"]}
 
     CORE_SRC = {
-        "res://sfmods/core/ext/items/moving_platform.gd": 'extends "res://items/moving_platform.gd"\nfunc _ready():\n\tpass\n',
-        "res://sfmods/core/ext/player/player.gd": 'extends "res://player/player.gd"\nfunc jump_check():\n\tpass\n'
+        "res://sfmods/modapi/ext/items/moving_platform.gd": 'extends "res://items/moving_platform.gd"\nfunc _ready():\n\tpass\n',
+        "res://sfmods/modapi/ext/player/player.gd": 'extends "res://player/player.gd"\nfunc jump_check():\n\tpass\n'
                                                  'func _apply_jump_release_cut(_a := false) -> void:\n\tpass\n'
                                                  'func _tas_down(a):\n\treturn false\n',
     }
@@ -148,13 +148,13 @@ class Overlaps(unittest.TestCase):
             'extends "res://items/moving_platform.gd"\nfunc _ready():\n\tsuper()\n\treset_unlocked = true\n'
         r = self.report([self.core(), ue], src)
         t = r["targets"]["res://items/moving_platform.gd"]
-        self.assertEqual(t["chain"], ["core", "unlock_everything"])
-        self.assertEqual(t["methods"]["_ready"], [{"mod": "core", "how": "override"},
+        self.assertEqual(t["chain"], ["modapi", "unlock_everything"])
+        self.assertEqual(t["methods"]["_ready"], [{"mod": "modapi", "how": "override"},
                                                   {"mod": "unlock_everything", "how": "override"}])
         self.assertEqual(r["findings"], [{
             "severity": "info", "kind": "shared", "target": "res://items/moving_platform.gd", "method": "_ready",
-            "mods": ["core", "unlock_everything"],
-            "text": "Sir Fallen Core and Unlock Everything both change moving_platform._ready; both changes run."}])
+            "mods": ["modapi", "unlock_everything"],
+            "text": "Sir Fallen Mod API and Unlock Everything both change moving_platform._ready; both changes run."}])
 
     def test_replace_protected_and_hides(self):
         bad = v2(id="bad", name="Bad", extensions=[link("bad", "res://player/player.gd", replaces=["jump_check"])])

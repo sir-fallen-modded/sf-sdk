@@ -4,11 +4,11 @@
   "name": "Chain Test",
   "version": "1.0.0",
   "type": "code",
-  "description": "Test only (SPEC 15.1): a second link on moving_platform.gd, on top of Core's. It turns the platform reset key on and prints a line when it runs.",
+  "description": "Test only (SPEC 15.1): a second link on moving_platform.gd, on top of Mod API's. It turns the platform reset key on and prints a line when it runs.",
   "authors": ["Frogorian"],
   "licence": "MIT",
   "sf_api": 2,
-  "requires": { "core": ">=1.0.0" },
+  "requires": { "modapi": ">=1.0.0" },
   "extensions": [
     { "target": "res://items/moving_platform.gd",
       "script": "res://sfmods/chain_test/ext/items/moving_platform.gd",

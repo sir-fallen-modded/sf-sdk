@@ -34,11 +34,11 @@ The y/N prompt can't be answered from an agent's shell: piping "y" in from
 PowerShell through wsl.exe doesn't arrive, and the command stops with "nothing
 sent". `--yes` is the answer Frogorian gave you, not a way around asking.
 
-## Editing Core
+## Editing Mod API
 
-- Don't hand-edit `mods/core/res/sfmods/core/ext/`. It is generated: change
+- Don't hand-edit `mods/modapi/res/sfmods/modapi/ext/`. It is generated: change
   `tools/convert_rules.json` and run `sfmod convert`.
-- `hand/`, `sf_core.gd`, `mods_menu.gd`, `local_boards.gd`, `export_compat.gd`
+- `hand/`, `mod_api.gd`, `mods_menu.gd`, `local_boards.gd`, `export_compat.gd`
   and `tas_actions.gd` are hand-written. (No stubs, no bridge: the sub-tick
   engine is in the Uncapped FPS mod.)
 - An overriding function must keep the game's exact signature, or GDScript

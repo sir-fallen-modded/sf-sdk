@@ -1,5 +1,5 @@
 {
-  "_doc": "Rules for `sfmod convert`: which game scripts Core extends, and the hand edits to the fork's code. drop = keep the game's version of that member; replace = text edits inside one member; replace_all = edits over the whole generated file; append = extra code; force = override a member even though the fork didn't change it.",
+  "_doc": "Rules for `sfmod convert`: which game scripts Mod API extends, and the hand edits to the fork's code. drop = keep the game's version of that member; replace = text edits inside one member; replace_all = edits over the whole generated file; append = extra code; force = override a member even though the fork didn't change it.",
   "targets": [
     "singletons/utils.gd",
     "singletons/stats.gd",
@@ -55,36 +55,36 @@
     "save_and_load/save_and_load.gd": "SaveAndLoad"
   },
   "class_refs": {
-    "TASInputRecord": "res://sfmods/core/tas_actions.gd"
+    "TASInputRecord": "res://sfmods/modapi/tas_actions.gd"
   },
   "global_regex": [
     {
       "regex": "\\bSteam\\.getFriendPersonaName\\(",
-      "with": "SFCore.persona_name("
+      "with": "ModAPI.persona_name("
     },
     {
       "regex": "\\bTASManager\\.enabled and TASManager\\.mode == TASManager\\.TASMode\\.PLAYBACK\\b",
-      "with": "SFCore.keyboard_locked()"
+      "with": "ModAPI.keyboard_locked()"
     },
     {
       "regex": "\\bTASManager\\.enabled and movable and TASManager\\.get_pressed\\(TASInputRecord\\.Actions\\.RESET_PLATFORMS\\)",
-      "with": "SFCore.input_active() and movable and SFCore.action_just_pressed(\"reset_platforms\")"
+      "with": "ModAPI.input_active() and movable and ModAPI.action_just_pressed(\"reset_platforms\")"
     },
     {
       "regex": "\\bnot TASManager\\.enabled\\b",
-      "with": "SFCore.run_save_allowed()"
+      "with": "ModAPI.run_save_allowed()"
     },
     {
       "regex": "\\bTASManager\\.enabled or PracticeMode\\.enabled\\b",
-      "with": "SFCore.modes_own_keyboard()"
+      "with": "ModAPI.modes_own_keyboard()"
     },
     {
       "regex": "\\bTASManager\\.enabled\\b",
-      "with": "SFCore.input_active()"
+      "with": "ModAPI.input_active()"
     },
     {
       "regex": "\\bSFUncappedFps\\.(tick_mult|render_save_threshold)\\(\\)",
-      "with": "SFCore.\\1()"
+      "with": "ModAPI.\\1()"
     }
   ],
   "files": {
@@ -100,7 +100,7 @@
         {
           "in": "func:set_keybindings",
           "find": "\tfor reserved in TAS_RESERVED_ACTIONS:",
-          "with": "\t# Core: the actions every active mod reserved (manifest reserved_actions).\n\tfor reserved in SFCore.reserved_actions():"
+          "with": "\t# Mod API: the actions every active mod reserved (manifest reserved_actions).\n\tfor reserved in ModAPI.reserved_actions():"
         }
       ]
     },
@@ -109,7 +109,7 @@
         "var:new_save_data",
         "func:return_new_save_data"
       ],
-      "append": "# Core: the custom armour picture is the player's, in the real save folder\n# (SFCore.game_save_dir()) when the launch plays on the real save.\nfunc check_custom_texture():\n\tvar real: String = SFCore.game_save_dir()\n\tif real == \"\":\n\t\treturn super()\n\tsave_data[\"armors\"][\"custom\"] = false\n\tvar folder: = real.path_join(\"custom_player_texture\")\n\tvar path: = folder.path_join(\"custom_player_texture.png\")\n\tif not DirAccess.dir_exists_absolute(folder):\n\t\tDirAccess.make_dir_recursive_absolute(folder)\n\t\treturn false\n\tif not FileAccess.file_exists(path):\n\t\treturn false\n\tvar custom_image = Image.load_from_file(path)\n\tvar custom_texture = ImageTexture.create_from_image(custom_image)\n\tvar custom_armor = preload(\"res://cosmetic_resources/armor/custom_armor.tres\")\n\tcustom_armor.armor_texture = custom_texture\n\tsave_data[\"armors\"][\"custom\"] = true\n\treturn true"
+      "append": "# Mod API: the custom armour picture is the player's, in the real save folder\n# (ModAPI.game_save_dir()) when the launch plays on the real save.\nfunc check_custom_texture():\n\tvar real: String = ModAPI.game_save_dir()\n\tif real == \"\":\n\t\treturn super()\n\tsave_data[\"armors\"][\"custom\"] = false\n\tvar folder: = real.path_join(\"custom_player_texture\")\n\tvar path: = folder.path_join(\"custom_player_texture.png\")\n\tif not DirAccess.dir_exists_absolute(folder):\n\t\tDirAccess.make_dir_recursive_absolute(folder)\n\t\treturn false\n\tif not FileAccess.file_exists(path):\n\t\treturn false\n\tvar custom_image = Image.load_from_file(path)\n\tvar custom_texture = ImageTexture.create_from_image(custom_image)\n\tvar custom_armor = preload(\"res://cosmetic_resources/armor/custom_armor.tres\")\n\tcustom_armor.armor_texture = custom_texture\n\tsave_data[\"armors\"][\"custom\"] = true\n\treturn true"
     },
     "singletons/dev_console.gd": {
       "drop": [
@@ -119,7 +119,7 @@
         {
           "in": "func:_input",
           "find": "func _input(_event: InputEvent) -> void :",
-          "with": "func _input(event: InputEvent) -> void :\n\t# Core: a mod that claimed \"dev_console_key\" (Practice: the ` key) owns it;\n\t# otherwise the game's own console.\n\tif SFCore.claim_owner(\"dev_console_key\") == \"\":\n\t\tsuper(event)\n\t\treturn"
+          "with": "func _input(event: InputEvent) -> void :\n\t# Mod API: a mod that claimed \"dev_console_key\" (Practice: the ` key) owns it;\n\t# otherwise the game's own console.\n\tif ModAPI.claim_owner(\"dev_console_key\") == \"\":\n\t\tsuper(event)\n\t\treturn"
         }
       ]
     },
@@ -128,7 +128,7 @@
         {
           "in": "func:_apply_jump_release_cut",
           "find": "func _apply_jump_release_cut() -> void:\n",
-          "with": "func _apply_jump_release_cut(_after_jump := false) -> void:\n\t# Core: the Bhop Fix is built into Core (always on; the old Bhop Fix mod is\n\t# retired). jump_check calls this with true right after every jump, so a\n\t# release in the same frame as the press still cuts the jump short; the\n\t# game's own short-hop cut (no argument) runs where the game has it.\n"
+          "with": "func _apply_jump_release_cut(_after_jump := false) -> void:\n\t# Mod API: the Bhop Fix is built into Mod API (always on; the old Bhop Fix mod is\n\t# retired). jump_check calls this with true right after every jump, so a\n\t# release in the same frame as the press still cuts the jump short; the\n\t# game's own short-hop cut (no argument) runs where the game has it.\n"
         },
         {
           "in": "func:jump_check",
@@ -139,28 +139,28 @@
         {
           "in": "func:jump_check",
           "find": "\t\tif _tas_just_pressed(\"jump\", TASInputRecord.Actions.JUMP) and double_jump:\n\n\n\t\t\tjump(jump_force * partial_jump_multiplier)\n\t\t\tdouble_jump = false\n\t\t\t_apply_jump_release_cut()\n\t\telif _tas_just_pressed(\"jump\", TASInputRecord.Actions.JUMP) and !double_jump:\n\t\t\tjump_buffer_timer.start()\n\t\t\tjump_buffer = true\n\t\telse:\n\t\t\t_apply_jump_release_cut()",
-          "with": "\t\t# Core: the game's short-hop cut first, in the game's order.\n\t\t_apply_jump_release_cut()\n\t\tif _tas_just_pressed(\"jump\", TASInputRecord.Actions.JUMP) and double_jump:\n\t\t\tjump(jump_force * partial_jump_multiplier)\n\t\t\tdouble_jump = false\n\t\t\t_apply_jump_release_cut(true)\n\t\telif _tas_just_pressed(\"jump\", TASInputRecord.Actions.JUMP) and !double_jump:\n\t\t\tjump_buffer_timer.start()\n\t\t\tjump_buffer = true"
+          "with": "\t\t# Mod API: the game's short-hop cut first, in the game's order.\n\t\t_apply_jump_release_cut()\n\t\tif _tas_just_pressed(\"jump\", TASInputRecord.Actions.JUMP) and double_jump:\n\t\t\tjump(jump_force * partial_jump_multiplier)\n\t\t\tdouble_jump = false\n\t\t\t_apply_jump_release_cut(true)\n\t\telif _tas_just_pressed(\"jump\", TASInputRecord.Actions.JUMP) and !double_jump:\n\t\t\tjump_buffer_timer.start()\n\t\t\tjump_buffer = true"
         },
         {
           "in": "func:apply_friction",
           "find": "\t\tif force_ice or _floor_is_ice():\n",
-          "with": "\t\t# Core: exactly the game's test -- ice only with a floor collision to stand on\n\t\t# (or a TAS save state's recorded contact).\n\t\tif (get_slide_collision_count() > 0 or _tas_contact_active) and (force_ice or _floor_is_ice()):\n"
+          "with": "\t\t# Mod API: exactly the game's test -- ice only with a floor collision to stand on\n\t\t# (or a TAS save state's recorded contact).\n\t\tif (get_slide_collision_count() > 0 or _tas_contact_active) and (force_ice or _floor_is_ice()):\n"
         },
         {
           "in": "func:apply_acceleration",
           "find": "\tif _on_floor() and (force_ice or _floor_is_ice()):\n",
-          "with": "\t# Core: exactly the game's test (see apply_friction).\n\tif _on_floor() and (get_slide_collision_count() > 0 or _tas_contact_active) and (force_ice or _floor_is_ice()):\n"
+          "with": "\t# Mod API: exactly the game's test (see apply_friction).\n\tif _on_floor() and (get_slide_collision_count() > 0 or _tas_contact_active) and (force_ice or _floor_is_ice()):\n"
         },
         {
           "in": "func:_physics_process",
           "find": "\tif minigame_active:\n\t\tvelocity = Vector2.ZERO\n\t\treturn\n",
-          "with": "\tif minigame_active:\n\t\tvelocity = Vector2.ZERO\n\t\t_sf_tick_leave()\n\t\treturn\n\t# Core: mods hook every player tick (SFCore.before_player_tick / after_player_tick).\n\tSFCore.before_player_tick.emit(self, delta)\n\t# Core: a mod that owns the player tick (Uncapped FPS's sub-tick engine, SPEC 3.4)\n\t# runs it instead of the game's state function. Otherwise the game's own code below.\n\tvar sf_owner = SFCore.player_tick_owner()\n\tif sf_owner != null and sf_owner.tick_active(self):\n\t\t_sf_tick_on = true\n\t\tsf_owner.player_tick(self, delta)\n\t\tSFCore.after_player_tick.emit(self, delta)\n\t\treturn\n\t_sf_tick_leave()\n",
+          "with": "\tif minigame_active:\n\t\tvelocity = Vector2.ZERO\n\t\t_sf_tick_leave()\n\t\treturn\n\t# Mod API: mods hook every player tick (ModAPI.before_player_tick / after_player_tick).\n\tModAPI.before_player_tick.emit(self, delta)\n\t# Mod API: a mod that owns the player tick (Uncapped FPS's sub-tick engine, SPEC 3.4)\n\t# runs it instead of the game's state function. Otherwise the game's own code below.\n\tvar sf_owner = ModAPI.player_tick_owner()\n\tif sf_owner != null and sf_owner.tick_active(self):\n\t\t_sf_tick_on = true\n\t\tsf_owner.player_tick(self, delta)\n\t\tModAPI.after_player_tick.emit(self, delta)\n\t\treturn\n\t_sf_tick_leave()\n",
           "count": 1
         },
         {
           "in": "func:move_state",
           "find": "func move_state(delta):\n\tapply_gravity(delta)\n",
-          "with": "func move_state(delta):\n\t# Core: split at move_and_slide() so Uncapped FPS can spread the move over\n\t# the tick (its sub-tick engine, SPEC 3.4). Back to back, the halves are this function.\n\t_move_pre(delta)\n\tif _mv_moves:\n\t\tmove_and_slide()\n\t\ttas_clear_contact_override()  # CUSTOM BUILD: engine flags are live again\n\t_move_post()\n\nfunc _move_pre(delta):\n\t_le_spring_drag(delta)  # Core: see _le_spring_drag\n\tapply_gravity(delta)\n",
+          "with": "func move_state(delta):\n\t# Mod API: split at move_and_slide() so Uncapped FPS can spread the move over\n\t# the tick (its sub-tick engine, SPEC 3.4). Back to back, the halves are this function.\n\t_move_pre(delta)\n\tif _mv_moves:\n\t\tmove_and_slide()\n\t\ttas_clear_contact_override()  # CUSTOM BUILD: engine flags are live again\n\t_move_post()\n\nfunc _move_pre(delta):\n\t_le_spring_drag(delta)  # Mod API: see _le_spring_drag\n\tapply_gravity(delta)\n",
           "count": 1
         },
         {
@@ -214,48 +214,48 @@
         {
           "in": "func:_le_aimed_spring",
           "find": "\t# a sideways launch would otherwise be capped at running speed at once\n\tmax_velocity = maxf(max_velocity, absf(velocity.x))\n",
-          "with": "\t# a sideways launch would otherwise be capped at running speed at once\n\tvar before: float = max_velocity\n\tmax_velocity = maxf(max_velocity, absf(velocity.x))\n\t# Core: with the spring's \"Sideways launch raises max speed\" off (level editor,\n\t# meta le_no_speed) the lift fades in the air (_le_spring_drag)\n\t_le_drag_to = maxf(before, default_max_velocity) if area.get_meta(\"le_no_speed\", false) else -1.0\n"
+          "with": "\t# a sideways launch would otherwise be capped at running speed at once\n\tvar before: float = max_velocity\n\tmax_velocity = maxf(max_velocity, absf(velocity.x))\n\t# Mod API: with the spring's \"Sideways launch raises max speed\" off (level editor,\n\t# meta le_no_speed) the lift fades in the air (_le_spring_drag)\n\t_le_drag_to = maxf(before, default_max_velocity) if area.get_meta(\"le_no_speed\", false) else -1.0\n"
         },
         {
           "in": "func:_tas_down",
           "find": "\tif tas.enabled:\n\t\treturn tas.get_action(enum_val)\n\treturn Input.is_action_pressed(action_name) or Input.is_action_pressed(\"controller_\" + action_name)",
-          "with": "\t# Core: an input provider (TAS) answers first, then the keyboard (SFCore.action_down).\n\treturn SFCore.action_down(action_name)",
+          "with": "\t# Mod API: an input provider (TAS) answers first, then the keyboard (ModAPI.action_down).\n\treturn ModAPI.action_down(action_name)",
           "count": 1
         },
         {
           "in": "func:_tas_just_pressed",
           "find": "\tif tas.enabled:\n\t\treturn tas.get_pressed(enum_val)\n",
-          "with": "\t# Core: an input provider (TAS) first, then the player tick owner\n\t# (Uncapped FPS's sub-tick engine), then the keyboard (SPEC 3.3).\n\tvar r = SFCore.provider_answer(\"action_just_pressed\", [action_name])\n\tif r == null:\n\t\tr = _sf_owner_answer(\"action_just_pressed\", [action_name])\n\tif r != null:\n\t\treturn bool(r)\n",
+          "with": "\t# Mod API: an input provider (TAS) first, then the player tick owner\n\t# (Uncapped FPS's sub-tick engine), then the keyboard (SPEC 3.3).\n\tvar r = ModAPI.provider_answer(\"action_just_pressed\", [action_name])\n\tif r == null:\n\t\tr = _sf_owner_answer(\"action_just_pressed\", [action_name])\n\tif r != null:\n\t\treturn bool(r)\n",
           "count": 1
         },
         {
           "in": "func:_tas_just_released",
           "find": "\tif tas.enabled:\n\t\treturn tas.get_released(enum_val)\n",
-          "with": "\t# Core: an input provider (TAS) first, then the player tick owner\n\t# (Uncapped FPS's sub-tick engine), then the keyboard (SPEC 3.3).\n\tvar r = SFCore.provider_answer(\"action_just_released\", [action_name])\n\tif r == null:\n\t\tr = _sf_owner_answer(\"action_just_released\", [action_name])\n\tif r != null:\n\t\treturn bool(r)\n",
+          "with": "\t# Mod API: an input provider (TAS) first, then the player tick owner\n\t# (Uncapped FPS's sub-tick engine), then the keyboard (SPEC 3.3).\n\tvar r = ModAPI.provider_answer(\"action_just_released\", [action_name])\n\tif r == null:\n\t\tr = _sf_owner_answer(\"action_just_released\", [action_name])\n\tif r != null:\n\t\treturn bool(r)\n",
           "count": 1
         },
         {
           "in": "func:get_input_axis",
           "find": "\tif tas.enabled:\n\t\treturn signi(tas.get_axis(TASInputRecord.Actions.LEFT, TASInputRecord.Actions.RIGHT))\n",
-          "with": "\t# Core: an input provider (TAS) answers first (SFCore.provider_answer).\n\tvar r = SFCore.provider_answer(\"axis\", [\"left\", \"right\"])\n\tif r != null:\n\t\treturn signi(r)\n",
+          "with": "\t# Mod API: an input provider (TAS) answers first (ModAPI.provider_answer).\n\tvar r = ModAPI.provider_answer(\"axis\", [\"left\", \"right\"])\n\tif r != null:\n\t\treturn signi(r)\n",
           "count": 1
         },
         {
           "in": "func:_tas_suppress_visual_tweens",
           "find": "\treturn TASManager.enabled and TASManager.mode == TASManager.TASMode.RECORD",
-          "with": "\treturn SFCore.suppress_visual_tweens()",
+          "with": "\treturn ModAPI.suppress_visual_tweens()",
           "count": 1
         },
         {
           "in": "func:_input",
           "find": "\tif tas.enabled:\n\t\tif not (event is InputEventAction and event.pressed):",
-          "with": "\tif SFCore.input_active():\n\t\tif not (event is InputEventAction and event.pressed):",
+          "with": "\tif ModAPI.input_active():\n\t\tif not (event is InputEventAction and event.pressed):",
           "count": 1
         },
         {
           "in": "func:_physics_process",
           "find": "\tcallable.call(delta)\n\t_apply_chain_leash(delta)",
-          "with": "\tcallable.call(delta)\n\t_apply_chain_leash(delta)\n\tSFCore.after_player_tick.emit(self, delta)",
+          "with": "\tcallable.call(delta)\n\t_apply_chain_leash(delta)\n\tModAPI.after_player_tick.emit(self, delta)",
           "count": 1
         }
       ],
@@ -320,7 +320,7 @@
           "count": 1
         }
       ],
-      "append": "# --- Core: the player tick owner (SFCore.set_player_tick_owner, SPEC 3.4) ---------\n# Uncapped FPS's sub-tick engine owns the tick above 60 FPS. These are the\n# player's side of it; the stable names the owner calls are _move_pre/_move_post,\n# _sand_pre, _wall_pre/_wall_post, _slope_pre/_slope_post, _mv_moves, _sf_k,\n# _apply_chain_leash, _sf_start and _sf_bonus_left.\n# The owner ran this tick (until it lets go: player_tick_leave).\nvar _sf_tick_on: = false\n# Scale for the amounts the game adds once per tick (an early 60 Hz tick is shorter).\nvar _sf_k: = 1.0\n# move_state's locals, shared by its two halves.\nvar _mv_was_on_floor = false\nvar _mv_was_on_wall = false\nvar _mv_wall = null\nvar _mv_on_slope = null\nvar _mv_moves: = false\n\nfunc _sf_tick_leave() -> void:\n\tif not _sf_tick_on:\n\t\treturn\n\t_sf_tick_on = false\n\tvar o = SFCore.player_tick_owner()\n\tif o != null:\n\t\to.player_tick_leave(self)\n\n# The tick owner's answer to method(self, args...) while it runs the tick, or null.\nfunc _sf_owner_answer(method: String, args: Array):\n\tif not _sf_tick_on:\n\t\treturn null\n\tvar o = SFCore.player_tick_owner()\n\tif o == null:\n\t\treturn null\n\treturn o.callv(method, [self] + args)\n\nfunc _sf_start(t: Timer) -> void:\n\tvar o = SFCore.player_tick_owner()\n\tif o != null and o.start_timer(self, t):\n\t\treturn\n\tt.start()\n\nfunc _sf_bonus_left(t: Timer) -> float:\n\tvar r = _sf_owner_answer(\"bonus_left\", [t])\n\tif r != null:\n\t\treturn float(r)\n\treturn t.time_left\n\n# --- Core: sideways springs with \"Sideways launch raises max speed\" off ---------\n# A spring the level editor turned sideways launches the knight along its face\n# and lifts max speed to the launch speed (_le_aimed_spring). With the option off\n# (meta le_no_speed) the lift fades instead: in the air, max speed slides back to\n# what it was before the launch, like air resistance, so the launch is quick but\n# doesn't last. Landing ends it (the game's ground friction takes over).\n# Tuning: higher LE_SPRING_DRAG slows the knight down sooner. The extra speed\n# left after t seconds is e^(-LE_SPRING_DRAG * t): at 2.5, 92% gone after 1 s.\nconst LE_SPRING_DRAG := 2.5\nvar _le_drag_to := -1.0      # max speed to come back to; -1 while no launch is fading\n\nfunc _le_spring_drag(delta: float) -> void:\n\tif _le_drag_to < 0.0:\n\t\treturn\n\tif _on_floor() or max_velocity <= _le_drag_to + 0.5:\n\t\t_le_drag_to = -1.0\n\t\treturn\n\tmax_velocity = _le_drag_to + (max_velocity - _le_drag_to) * exp(-LE_SPRING_DRAG * delta)\n",
+      "append": "# --- Mod API: the player tick owner (ModAPI.set_player_tick_owner, SPEC 3.4) ---------\n# Uncapped FPS's sub-tick engine owns the tick above 60 FPS. These are the\n# player's side of it; the stable names the owner calls are _move_pre/_move_post,\n# _sand_pre, _wall_pre/_wall_post, _slope_pre/_slope_post, _mv_moves, _sf_k,\n# _apply_chain_leash, _sf_start and _sf_bonus_left.\n# The owner ran this tick (until it lets go: player_tick_leave).\nvar _sf_tick_on: = false\n# Scale for the amounts the game adds once per tick (an early 60 Hz tick is shorter).\nvar _sf_k: = 1.0\n# move_state's locals, shared by its two halves.\nvar _mv_was_on_floor = false\nvar _mv_was_on_wall = false\nvar _mv_wall = null\nvar _mv_on_slope = null\nvar _mv_moves: = false\n\nfunc _sf_tick_leave() -> void:\n\tif not _sf_tick_on:\n\t\treturn\n\t_sf_tick_on = false\n\tvar o = ModAPI.player_tick_owner()\n\tif o != null:\n\t\to.player_tick_leave(self)\n\n# The tick owner's answer to method(self, args...) while it runs the tick, or null.\nfunc _sf_owner_answer(method: String, args: Array):\n\tif not _sf_tick_on:\n\t\treturn null\n\tvar o = ModAPI.player_tick_owner()\n\tif o == null:\n\t\treturn null\n\treturn o.callv(method, [self] + args)\n\nfunc _sf_start(t: Timer) -> void:\n\tvar o = ModAPI.player_tick_owner()\n\tif o != null and o.start_timer(self, t):\n\t\treturn\n\tt.start()\n\nfunc _sf_bonus_left(t: Timer) -> float:\n\tvar r = _sf_owner_answer(\"bonus_left\", [t])\n\tif r != null:\n\t\treturn float(r)\n\treturn t.time_left\n\n# --- Mod API: sideways springs with \"Sideways launch raises max speed\" off ---------\n# A spring the level editor turned sideways launches the knight along its face\n# and lifts max speed to the launch speed (_le_aimed_spring). With the option off\n# (meta le_no_speed) the lift fades instead: in the air, max speed slides back to\n# what it was before the launch, like air resistance, so the launch is quick but\n# doesn't last. Landing ends it (the game's ground friction takes over).\n# Tuning: higher LE_SPRING_DRAG slows the knight down sooner. The extra speed\n# left after t seconds is e^(-LE_SPRING_DRAG * t): at 2.5, 92% gone after 1 s.\nconst LE_SPRING_DRAG := 2.5\nvar _le_drag_to := -1.0      # max speed to come back to; -1 while no launch is fading\n\nfunc _le_spring_drag(delta: float) -> void:\n\tif _le_drag_to < 0.0:\n\t\treturn\n\tif _on_floor() or max_velocity <= _le_drag_to + 0.5:\n\t\t_le_drag_to = -1.0\n\t\treturn\n\tmax_velocity = _le_drag_to + (max_velocity - _le_drag_to) * exp(-LE_SPRING_DRAG * delta)\n",
       "drop": [
         "var:tas"
       ]
@@ -330,7 +330,7 @@
         {
           "in": "func:_ready",
           "find": "\treset_unlocked = true\n",
-          "with": "\t# Core: the game's rule (unlocked after a reunion).\n\treset_unlocked = stats.calc_total_reunions() > 0\n"
+          "with": "\t# Mod API: the game's rule (unlocked after a reunion).\n\treset_unlocked = stats.calc_total_reunions() > 0\n"
         }
       ]
     },
@@ -339,7 +339,7 @@
         {
           "in": "func:_ready",
           "find": "\treset_unlocked = true\n",
-          "with": "\t# Core: the game's rule (unlocked after a reunion).\n\treset_unlocked = stats.calc_total_reunions() > 0\n"
+          "with": "\t# Mod API: the game's rule (unlocked after a reunion).\n\treset_unlocked = stats.calc_total_reunions() > 0\n"
         }
       ]
     },
@@ -356,7 +356,7 @@
           "with": "\tvar dog = _sf_dog_sprite()"
         }
       ],
-      "append": "# Core: the game's challenge_finish.tscn has no Akamaru sprite (the fork added\n# it to the scene); make one when a level asks for him.\nfunc _sf_dog_sprite():\n\tvar dog = get_node_or_null(\"akamaru_sprite\")\n\tif dog == null and akamaru:\n\t\tdog = Sprite2D.new()\n\t\tdog.name = \"akamaru_sprite\"\n\t\tdog.texture = load(\"res://assets/art/characters/akamaru/akamaru.png\")\n\t\tdog.hframes = 4\n\t\tdog.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST\n\t\tadd_child(dog)\n\treturn dog"
+      "append": "# Mod API: the game's challenge_finish.tscn has no Akamaru sprite (the fork added\n# it to the scene); make one when a level asks for him.\nfunc _sf_dog_sprite():\n\tvar dog = get_node_or_null(\"akamaru_sprite\")\n\tif dog == null and akamaru:\n\t\tdog = Sprite2D.new()\n\t\tdog.name = \"akamaru_sprite\"\n\t\tdog.texture = load(\"res://assets/art/characters/akamaru/akamaru.png\")\n\t\tdog.hframes = 4\n\t\tdog.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST\n\t\tadd_child(dog)\n\treturn dog"
     },
     "menus/pause_menu.gd": {
       "replace": [
@@ -368,23 +368,23 @@
         {
           "in": "func:change_pause",
           "find": "\tself.paused = !paused\n",
-          "with": "\tself.paused = !paused\n\t# Core: overlays mods draw in the screen corners hide while this is open\n\t# (SFCore.pause_menu_open).\n\tSFCore.pause_menu_open = paused\n",
+          "with": "\tself.paused = !paused\n\t# Mod API: overlays mods draw in the screen corners hide while this is open\n\t# (ModAPI.pause_menu_open).\n\tModAPI.pause_menu_open = paused\n",
           "count": 1
         },
         {
           "in": "func:change_pause",
           "find": "\t\t_update_guide()\n",
-          "with": "\t\t_update_guide()\n\t\t_sf_update_mod_buttons()\n\t\t_sf_fit_buttons()\n\t\t# Core: mods hear the pause menu opened (SFCore.pause_menu_opened).\n\t\tSFCore.pause_menu_opened.emit(self)\n",
+          "with": "\t\t_update_guide()\n\t\t_sf_update_mod_buttons()\n\t\t_sf_fit_buttons()\n\t\t# Mod API: mods hear the pause menu opened (ModAPI.pause_menu_opened).\n\t\tModAPI.pause_menu_opened.emit(self)\n",
           "count": 1
         },
         {
           "in": "func:_leave_for_editor",
           "find": "\tif TASManager.enabled and TASManager.has_method(\"_disable\"):\n\t\tTASManager._disable()\n",
-          "with": "\t# Core: TAS, practice and the other modes stand down (SFCore.stop_modes).\n\tSFCore.stop_modes()\n",
+          "with": "\t# Mod API: TAS, practice and the other modes stand down (ModAPI.stop_modes).\n\tModAPI.stop_modes()\n",
           "count": 1
         }
       ],
-      "append": "# Core: the buttons mods add with SFCore.add_pause_button(mod_id, label,\n# callable, order, shown), made here next to Customization in their order, then\n# Core's \"Mods\" button last. (The fork had TAS and Level Editor buttons in\n# pause_menu.tscn; those mods now add theirs through the SF API.)\nvar _sf_mod_buttons: Array = []\n\nfunc _sf_add_mod_buttons() -> void:\n\tvar after = customization_button\n\tif after == null:\n\t\treturn\n\tvar i: = 0\n\tfor e in SFCore.pause_buttons():\n\t\tvar bname: = \"sf_pause_%s_%d\" % [str(e[\"mod\"]), i]\n\t\ti += 1\n\t\tif after.get_parent().get_node_or_null(bname) != null:\n\t\t\tcontinue\n\t\tvar b = after.duplicate(14)\n\t\tb.name = bname\n\t\tb.text = str(e[\"label\"])\n\t\tb.show()\n\t\tafter.add_sibling(b)\n\t\tb.pressed.connect(_on_sf_pause_button_pressed.bind(e[\"callable\"]))\n\t\t_sf_mod_buttons.append([b, e.get(\"shown\", Callable())])\n\t\tafter = b\n\t_sf_add_mods_menu(after)\n\n# A callable that takes one argument gets this pause menu (to close it: change_pause()).\nfunc _on_sf_pause_button_pressed(c: Callable) -> void:\n\tif not c.is_valid():\n\t\treturn\n\tif c.get_argument_count() >= 1:\n\t\tc.call(self)\n\telse:\n\t\tc.call()\n\n# Core: \"Mods\" opens the pages that say what each active mod does and its keys\n# (res://sfmods/core/mods_menu.gd). The script is loaded by path here, never\n# preloaded, so a problem in it can't stop the pause menu loading.\nvar _sf_mods_button = null\nvar _sf_mods_menu = null\n\nfunc _sf_add_mods_menu(after) -> void:\n\tif after.get_parent().get_node_or_null(\"mods_button\") != null:\n\t\treturn\n\tvar scr = load(\"res://sfmods/core/mods_menu.gd\")\n\tif scr == null or not scr.can_instantiate():\n\t\tpush_error(\"Core's Mods menu failed to load; see the errors above.\")\n\t\treturn\n\tvar b = after.duplicate(14)\n\tb.name = \"mods_button\"\n\tb.text = \"Mods\"\n\tb.show()\n\tafter.add_sibling(b)\n\tb.pressed.connect(_on_sf_mods_button_pressed)\n\t_sf_mods_button = b\n\tvar menu = scr.new()\n\tmenu.name = \"sf_mods_menu\"\n\tmenu.visible = false\n\tadd_child(menu)\n\t# Under the fade, like the Settings menu. The Helpful Guide panel is drawn\n\t# later than both, so the page hides it while it is open.\n\tmove_child(menu, transition.get_index())\n\tmenu.hide_while_open = [_guide_panel]\n\tmenu.setup(SFCore.active_mods())\n\tmenu.closed.connect(_on_sf_mods_menu_closed)\n\t_sf_mods_menu = menu\n\nfunc _on_sf_mods_button_pressed() -> void:\n\tif _sf_mods_menu == null or _sf_mods_menu.visible:\n\t\treturn\n\t@warning_ignore(\"narrowing_conversion\")\n\tSounds.play_sfx(\"click\", randf_range(0.8, 1.2), -10)\n\ttransition.fade_out()\n\tawait get_tree().create_timer(stats.transition_time).timeout\n\tif paused:\n\t\t_sf_mods_menu.open()\n\ttransition.fade_in()\n\nfunc _on_sf_mods_menu_closed() -> void:\n\ttransition.fade_out()\n\tawait get_tree().create_timer(stats.transition_time).timeout\n\t_sf_mods_menu.hide()\n\tif _sf_mods_button != null:\n\t\t_sf_mods_button.grab_focus()\n\ttransition.fade_in()\n\n# Core: a mod's button shows only while its \"shown\" callable (if it gave one)\n# says so, checked each time the menu opens.\nfunc _sf_update_mod_buttons() -> void:\n\tfor pair in _sf_mod_buttons:\n\t\tvar shown: Callable = pair[1]\n\t\tif is_instance_valid(pair[0]):\n\t\t\tpair[0].visible = not shown.is_valid() or bool(shown.call())\n\n# Core: mods' buttons make the list longer. When it would reach the Helpful\n# Guide box (bottom left), the buttons move closer together; if that is still\n# not enough, the box moves to the bottom right corner. Measured a frame\n# later, once both have their new sizes.\nfunc _sf_fit_buttons() -> void:\n\tawait get_tree().process_frame\n\tvar box = get_node_or_null(\"buttons\")\n\tif not paused or not (box is BoxContainer) or _guide_panel == null:\n\t\treturn\n\tvar n: = 0\n\tfor c in box.get_children():\n\t\tif c is Control and c.visible:\n\t\t\tn += 1\n\tvar gaps: float = maxf(n - 1, 0)\n\tvar sep_now: float = box.get_theme_constant(\"separation\")\n\tvar base: float = box.get_combined_minimum_size().y - sep_now * gaps\n\t# the box sits 40 px above the bottom and is as tall as its contents\n\tvar guide_top: float = get_global_rect().end.y - 40.0 - _guide_panel.get_combined_minimum_size().y\n\tvar room: float = guide_top - 12.0 - box.global_position.y\n\tvar sep: = 12 if base + 12.0 * gaps <= room else 0\n\tbox.add_theme_constant_override(\"separation\", sep)\n\tvar right: bool = base > room\n\t_guide_panel.anchor_left = 1.0 if right else 0.0\n\t_guide_panel.anchor_right = _guide_panel.anchor_left\n\t_guide_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END\n\t_guide_panel.offset_left = -40.0 if right else 40.0\n\t_guide_panel.offset_right = _guide_panel.offset_left",
+      "append": "# Mod API: the buttons mods add with ModAPI.add_pause_button(mod_id, label,\n# callable, order, shown), made here next to Customization in their order, then\n# Mod API's \"Mods\" button last. (The fork had TAS and Level Editor buttons in\n# pause_menu.tscn; those mods now add theirs through the SF API.)\nvar _sf_mod_buttons: Array = []\n\nfunc _sf_add_mod_buttons() -> void:\n\tvar after = customization_button\n\tif after == null:\n\t\treturn\n\tvar i: = 0\n\tfor e in ModAPI.pause_buttons():\n\t\tvar bname: = \"sf_pause_%s_%d\" % [str(e[\"mod\"]), i]\n\t\ti += 1\n\t\tif after.get_parent().get_node_or_null(bname) != null:\n\t\t\tcontinue\n\t\tvar b = after.duplicate(14)\n\t\tb.name = bname\n\t\tb.text = str(e[\"label\"])\n\t\tb.show()\n\t\tafter.add_sibling(b)\n\t\tb.pressed.connect(_on_sf_pause_button_pressed.bind(e[\"callable\"]))\n\t\t_sf_mod_buttons.append([b, e.get(\"shown\", Callable())])\n\t\tafter = b\n\t_sf_add_mods_menu(after)\n\n# A callable that takes one argument gets this pause menu (to close it: change_pause()).\nfunc _on_sf_pause_button_pressed(c: Callable) -> void:\n\tif not c.is_valid():\n\t\treturn\n\tif c.get_argument_count() >= 1:\n\t\tc.call(self)\n\telse:\n\t\tc.call()\n\n# Mod API: \"Mods\" opens the pages that say what each active mod does and its keys\n# (res://sfmods/modapi/mods_menu.gd). The script is loaded by path here, never\n# preloaded, so a problem in it can't stop the pause menu loading.\nvar _sf_mods_button = null\nvar _sf_mods_menu = null\n\nfunc _sf_add_mods_menu(after) -> void:\n\tif after.get_parent().get_node_or_null(\"mods_button\") != null:\n\t\treturn\n\tvar scr = load(\"res://sfmods/modapi/mods_menu.gd\")\n\tif scr == null or not scr.can_instantiate():\n\t\tpush_error(\"Mod API's Mods menu failed to load; see the errors above.\")\n\t\treturn\n\tvar b = after.duplicate(14)\n\tb.name = \"mods_button\"\n\tb.text = \"Mods\"\n\tb.show()\n\tafter.add_sibling(b)\n\tb.pressed.connect(_on_sf_mods_button_pressed)\n\t_sf_mods_button = b\n\tvar menu = scr.new()\n\tmenu.name = \"sf_mods_menu\"\n\tmenu.visible = false\n\tadd_child(menu)\n\t# Under the fade, like the Settings menu. The Helpful Guide panel is drawn\n\t# later than both, so the page hides it while it is open.\n\tmove_child(menu, transition.get_index())\n\tmenu.hide_while_open = [_guide_panel]\n\tmenu.setup(ModAPI.active_mods())\n\tmenu.closed.connect(_on_sf_mods_menu_closed)\n\t_sf_mods_menu = menu\n\nfunc _on_sf_mods_button_pressed() -> void:\n\tif _sf_mods_menu == null or _sf_mods_menu.visible:\n\t\treturn\n\t@warning_ignore(\"narrowing_conversion\")\n\tSounds.play_sfx(\"click\", randf_range(0.8, 1.2), -10)\n\ttransition.fade_out()\n\tawait get_tree().create_timer(stats.transition_time).timeout\n\tif paused:\n\t\t_sf_mods_menu.open()\n\ttransition.fade_in()\n\nfunc _on_sf_mods_menu_closed() -> void:\n\ttransition.fade_out()\n\tawait get_tree().create_timer(stats.transition_time).timeout\n\t_sf_mods_menu.hide()\n\tif _sf_mods_button != null:\n\t\t_sf_mods_button.grab_focus()\n\ttransition.fade_in()\n\n# Mod API: a mod's button shows only while its \"shown\" callable (if it gave one)\n# says so, checked each time the menu opens.\nfunc _sf_update_mod_buttons() -> void:\n\tfor pair in _sf_mod_buttons:\n\t\tvar shown: Callable = pair[1]\n\t\tif is_instance_valid(pair[0]):\n\t\t\tpair[0].visible = not shown.is_valid() or bool(shown.call())\n\n# Mod API: mods' buttons make the list longer. When it would reach the Helpful\n# Guide box (bottom left), the buttons move closer together; if that is still\n# not enough, the box moves to the bottom right corner. Measured a frame\n# later, once both have their new sizes.\nfunc _sf_fit_buttons() -> void:\n\tawait get_tree().process_frame\n\tvar box = get_node_or_null(\"buttons\")\n\tif not paused or not (box is BoxContainer) or _guide_panel == null:\n\t\treturn\n\tvar n: = 0\n\tfor c in box.get_children():\n\t\tif c is Control and c.visible:\n\t\t\tn += 1\n\tvar gaps: float = maxf(n - 1, 0)\n\tvar sep_now: float = box.get_theme_constant(\"separation\")\n\tvar base: float = box.get_combined_minimum_size().y - sep_now * gaps\n\t# the box sits 40 px above the bottom and is as tall as its contents\n\tvar guide_top: float = get_global_rect().end.y - 40.0 - _guide_panel.get_combined_minimum_size().y\n\tvar room: float = guide_top - 12.0 - box.global_position.y\n\tvar sep: = 12 if base + 12.0 * gaps <= room else 0\n\tbox.add_theme_constant_override(\"separation\", sep)\n\tvar right: bool = base > room\n\t_guide_panel.anchor_left = 1.0 if right else 0.0\n\t_guide_panel.anchor_right = _guide_panel.anchor_left\n\t_guide_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END\n\t_guide_panel.offset_left = -40.0 if right else 40.0\n\t_guide_panel.offset_right = _guide_panel.offset_left",
       "drop": [
         "func:_on_tas_button_pressed"
       ]
@@ -403,19 +403,19 @@
         {
           "in": "func:_physics_process",
           "find": "\tif count == 60:\n",
-          "with": "\t# Core: once a second at any tick rate (60 ticks normally; SFCore.tick_mult).\n\tif count >= 60 * SFCore.tick_mult():\n",
+          "with": "\t# Mod API: once a second at any tick rate (60 ticks normally; ModAPI.tick_mult).\n\tif count >= 60 * ModAPI.tick_mult():\n",
           "count": 1
         },
         {
           "in": "func:_ready",
           "find": "\tset_up_dlc_door()\n",
-          "with": "\t# Core: paid DLC back to what this account owns before the door is set up (SPEC 3.7).\n\tSFCore.guard_paid_dlc()\n\tset_up_dlc_door()\n",
+          "with": "\t# Mod API: paid DLC back to what this account owns before the door is set up (SPEC 3.7).\n\tModAPI.guard_paid_dlc()\n\tset_up_dlc_door()\n",
           "count": 1
         },
         {
           "in": "func:_ready",
           "find": "\n\tRaceManager.on_scene_ready()",
-          "with": "\n\tRaceManager.on_scene_ready()\n\t# Core: mods hear the level is ready (SFCore.level_loaded).\n\tSFCore.notify_level_loaded(self)",
+          "with": "\n\tRaceManager.on_scene_ready()\n\t# Mod API: mods hear the level is ready (ModAPI.level_loaded).\n\tModAPI.notify_level_loaded(self)",
           "count": 1
         }
       ]
@@ -425,25 +425,25 @@
         {
           "in": "func:_process",
           "find": "\tif _run_save_count >= 60:\n",
-          "with": "\t# Core: counts drawn frames; once a second at any frame rate (60 normally; SFCore.render_save_threshold).\n\tif _run_save_count >= SFCore.render_save_threshold():\n",
+          "with": "\t# Mod API: counts drawn frames; once a second at any frame rate (60 normally; ModAPI.render_save_threshold).\n\tif _run_save_count >= ModAPI.render_save_threshold():\n",
           "count": 1
         },
         {
           "in": "func:_ready",
           "find": "\n\tRaceManager.on_scene_ready()",
-          "with": "\n\tRaceManager.on_scene_ready()\n\t# Core: paid-DLC guard, then mods hear the level is ready (SFCore.level_loaded).\n\tSFCore.notify_level_loaded(self)",
+          "with": "\n\tRaceManager.on_scene_ready()\n\t# Mod API: paid-DLC guard, then mods hear the level is ready (ModAPI.level_loaded).\n\tModAPI.notify_level_loaded(self)",
           "count": 1
         },
         {
           "in": "func:_on_player_respawn",
           "find": "\tif not PracticeMode.apply_to_respawn(player, camera_2d):\n",
-          "with": "\t# Core: a mod's respawn handler (SFCore.register_respawn_handler) may place\n\t# the player instead; Practice does with its checkpoint.\n\tif not SFCore.place_on_respawn(self, player, camera_2d):\n",
+          "with": "\t# Mod API: a mod's respawn handler (ModAPI.register_respawn_handler) may place\n\t# the player instead; Practice does with its checkpoint.\n\tif not ModAPI.place_on_respawn(self, player, camera_2d):\n",
           "count": 1
         },
         {
           "in": "func:_on_player_respawn",
           "find": "\tui.enter_transition()\n\tcamera_2d.position_smoothing_enabled = true",
-          "with": "\tui.enter_transition()\n\tcamera_2d.position_smoothing_enabled = true\n\t# Core: mods hear the player was placed (SFCore.player_respawned).\n\tSFCore.notify_player_respawned(self, player)",
+          "with": "\tui.enter_transition()\n\tcamera_2d.position_smoothing_enabled = true\n\t# Mod API: mods hear the player was placed (ModAPI.player_respawned).\n\tModAPI.notify_player_respawned(self, player)",
           "count": 1
         }
       ]
@@ -456,23 +456,23 @@
         {
           "in": "func:_physics_process",
           "find": "\tsprite.rotate(rotation_amount)",
-          "with": "\t# Core: the same spin at any tick rate (it turns once per tick; SFCore.tick_mult).\n\tsprite.rotate(rotation_amount / SFCore.tick_mult())",
+          "with": "\t# Mod API: the same spin at any tick rate (it turns once per tick; ModAPI.tick_mult).\n\tsprite.rotate(rotation_amount / ModAPI.tick_mult())",
           "count": 1
         }
       ]
     },
     "menus/settings_page.gd": {
-      "append": "# Core: rows a mod adds to this page with SFCore.add_settings(page_id, owner, specs).\n# The game's rows read and write Utils; a mod's rows read and write the mod's own\n# object (spec[\"owner\"]), which saves them itself.\nfunc _specs() -> Array:\n\tvar s: Array = super()\n\ts.append_array(SFCore.settings_rows(page_id))\n\treturn s\n\nfunc _build_row(grid: GridContainer, spec: Dictionary) -> Control:\n\tvar obj = spec.get(\"owner\")\n\tif obj == null:\n\t\treturn super(grid, spec)\n\t# The game's label, then the control with the owner's value.\n\tvar label: = Label.new()\n\tlabel.text = str(spec[\"label\"])\n\tlabel.custom_minimum_size = Vector2(LABEL_W, 0)\n\tlabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT\n\tlabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n\tlabel.size_flags_horizontal = Control.SIZE_FILL\n\tlabel.add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\tlabel.add_theme_color_override(\"font_outline_color\", Color.BLACK)\n\tlabel.add_theme_constant_override(\"outline_size\", 5)\n\tgrid.add_child(label)\n\tvar key: String = str(spec[\"key\"])\n\tmatch str(spec[\"type\"]):\n\t\t\"toggle\":\n\t\t\tvar cb: = CheckButton.new()\n\t\t\tcb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER\n\t\t\tcb.button_pressed = bool(obj.get(key))\n\t\t\tcb.toggled.connect(func(v): _apply(key, v))\n\t\t\tgrid.add_child(cb)\n\t\t\treturn cb\n\t\t\"option\":\n\t\t\tvar ob: = OptionButton.new()\n\t\t\tob.size_flags_horizontal = Control.SIZE_SHRINK_CENTER\n\t\t\tob.alignment = HORIZONTAL_ALIGNMENT_CENTER\n\t\t\t# The menu theme's 72 px is far bigger than the rows' labels: a mod's\n\t\t\t# dropdown (and its list) uses their size.\n\t\t\tob.add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\t\t\tob.get_popup().add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\t\t\tfor it in spec[\"items\"]:\n\t\t\t\tob.add_item(str(it))\n\t\t\tob.selected = int(obj.get(key))\n\t\t\tob.item_selected.connect(func(idx): _apply(key, idx))\n\t\t\tgrid.add_child(ob)\n\t\t\treturn ob\n\treturn null\n\nfunc _apply(key: String, value) -> void :\n\tvar obj = SFCore.settings_owner(key)\n\tif obj == null:\n\t\tsuper(key, value)\n\t\treturn\n\tobj.set(key, value)\n\tif obj.has_method(\"settings_changed\"):\n\t\tobj.settings_changed()\n"
+      "append": "# Mod API: rows a mod adds to this page with ModAPI.add_settings(page_id, owner, specs).\n# The game's rows read and write Utils; a mod's rows read and write the mod's own\n# object (spec[\"owner\"]), which saves them itself.\nfunc _specs() -> Array:\n\tvar s: Array = super()\n\ts.append_array(ModAPI.settings_rows(page_id))\n\treturn s\n\nfunc _build_row(grid: GridContainer, spec: Dictionary) -> Control:\n\tvar obj = spec.get(\"owner\")\n\tif obj == null:\n\t\treturn super(grid, spec)\n\t# The game's label, then the control with the owner's value.\n\tvar label: = Label.new()\n\tlabel.text = str(spec[\"label\"])\n\tlabel.custom_minimum_size = Vector2(LABEL_W, 0)\n\tlabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT\n\tlabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n\tlabel.size_flags_horizontal = Control.SIZE_FILL\n\tlabel.add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\tlabel.add_theme_color_override(\"font_outline_color\", Color.BLACK)\n\tlabel.add_theme_constant_override(\"outline_size\", 5)\n\tgrid.add_child(label)\n\tvar key: String = str(spec[\"key\"])\n\tmatch str(spec[\"type\"]):\n\t\t\"toggle\":\n\t\t\tvar cb: = CheckButton.new()\n\t\t\tcb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER\n\t\t\tcb.button_pressed = bool(obj.get(key))\n\t\t\tcb.toggled.connect(func(v): _apply(key, v))\n\t\t\tgrid.add_child(cb)\n\t\t\treturn cb\n\t\t\"option\":\n\t\t\tvar ob: = OptionButton.new()\n\t\t\tob.size_flags_horizontal = Control.SIZE_SHRINK_CENTER\n\t\t\tob.alignment = HORIZONTAL_ALIGNMENT_CENTER\n\t\t\t# The menu theme's 72 px is far bigger than the rows' labels: a mod's\n\t\t\t# dropdown (and its list) uses their size.\n\t\t\tob.add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\t\t\tob.get_popup().add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\t\t\tfor it in spec[\"items\"]:\n\t\t\t\tob.add_item(str(it))\n\t\t\tob.selected = int(obj.get(key))\n\t\t\tob.item_selected.connect(func(idx): _apply(key, idx))\n\t\t\tgrid.add_child(ob)\n\t\t\treturn ob\n\treturn null\n\nfunc _apply(key: String, value) -> void :\n\tvar obj = ModAPI.settings_owner(key)\n\tif obj == null:\n\t\tsuper(key, value)\n\t\treturn\n\tobj.set(key, value)\n\tif obj.has_method(\"settings_changed\"):\n\t\tobj.settings_changed()\n"
     },
     "save_and_load/save_and_load.gd": {
-      "append": "# Core: user:// is the mods' data folder (SirFallenModded). The game's own save\n# and settings are the player's real ones in %APPDATA%\\SirFallen when the launch\n# plays on the real save (SFCore.game_save_dir(); \"\" for an agent's test launch,\n# which keeps them in user://).\nfunc _ready():\n\tsuper()\n\tvar real: String = SFCore.game_save_dir()\n\tif real == \"\":\n\t\treturn\n\tvar id: = str(GlobalSteam.logged_in_id)\n\tvar extra: = real.path_join(id).path_join(\"additional_resources\")\n\tDirAccess.make_dir_recursive_absolute(extra)\n\tSAVE_SETTINGS_PATH = real.path_join(\"settings.cfg\")\n\tSAVE_DATA_PATH = real.path_join(id).path_join(\"dev_game_save_data.dat\" if dev_mode == true else \"game_save_data.dat\")\n\tBACKUP_SAVE_DATA_PATH = extra.path_join(\"dev_\" if dev_mode == true else \"save_\")\n\n# Core: no progress is saved while it doesn't count (an assisted run such as TAS\n# or practice, or a Level Editor level: SFCore.progress_counts); SFCore undoes\n# what changed when the level is left.\nfunc update_save_data():\n\tif not SFCore.progress_saves_allowed():\n\t\treturn\n\tawait super()\n\n# Core: Level Editor levels' entries (\"custom_...\" ids) never go into the save.\nfunc save_data_to_file(save_data):\n\tsuper(_sf_without_custom(save_data))\n\nfunc save_data_to_backup(save_data):\n\tsuper(_sf_without_custom(save_data))\n\nfunc _sf_without_custom(save_data):\n\tif not (save_data is Dictionary):\n\t\treturn save_data\n\tvar out: Dictionary = save_data.duplicate(false)\n\tfor group in [\"challenge_data\", \"level_data\"]:\n\t\tif out.get(group) is Dictionary:\n\t\t\tvar g: Dictionary = out[group].duplicate(false)\n\t\t\tfor k in g.keys():\n\t\t\t\tif str(k).begins_with(\"custom_\"):\n\t\t\t\t\tg.erase(k)\n\t\t\tout[group] = g\n\treturn out",
+      "append": "# Mod API: user:// is the mods' data folder (SirFallenModded). The game's own save\n# and settings are the player's real ones in %APPDATA%\\SirFallen when the launch\n# plays on the real save (ModAPI.game_save_dir(); \"\" for an agent's test launch,\n# which keeps them in user://).\nfunc _ready():\n\tsuper()\n\tvar real: String = ModAPI.game_save_dir()\n\tif real == \"\":\n\t\treturn\n\tvar id: = str(GlobalSteam.logged_in_id)\n\tvar extra: = real.path_join(id).path_join(\"additional_resources\")\n\tDirAccess.make_dir_recursive_absolute(extra)\n\tSAVE_SETTINGS_PATH = real.path_join(\"settings.cfg\")\n\tSAVE_DATA_PATH = real.path_join(id).path_join(\"dev_game_save_data.dat\" if dev_mode == true else \"game_save_data.dat\")\n\tBACKUP_SAVE_DATA_PATH = extra.path_join(\"dev_\" if dev_mode == true else \"save_\")\n\n# Mod API: no progress is saved while it doesn't count (an assisted run such as TAS\n# or practice, or a Level Editor level: ModAPI.progress_counts); ModAPI undoes\n# what changed when the level is left.\nfunc update_save_data():\n\tif not ModAPI.progress_saves_allowed():\n\t\treturn\n\tawait super()\n\n# Mod API: Level Editor levels' entries (\"custom_...\" ids) never go into the save.\nfunc save_data_to_file(save_data):\n\tsuper(_sf_without_custom(save_data))\n\nfunc save_data_to_backup(save_data):\n\tsuper(_sf_without_custom(save_data))\n\nfunc _sf_without_custom(save_data):\n\tif not (save_data is Dictionary):\n\t\treturn save_data\n\tvar out: Dictionary = save_data.duplicate(false)\n\tfor group in [\"challenge_data\", \"level_data\"]:\n\t\tif out.get(group) is Dictionary:\n\t\t\tvar g: Dictionary = out[group].duplicate(false)\n\t\t\tfor k in g.keys():\n\t\t\t\tif str(k).begins_with(\"custom_\"):\n\t\t\t\t\tg.erase(k)\n\t\t\tout[group] = g\n\treturn out",
       "drop": [
         "func:update_save_data",
         "func:load_data"
       ]
     },
     "menus/neverknow_splash.gd": {
-      "append": "# Core: the demo's save (for the demo achievement) is read from the real save\n# folder when the launch plays on the real save (SFCore.game_save_dir()).\nfunc load_data_from_file():\n\tvar real: String = SFCore.game_save_dir()\n\tif real == \"\":\n\t\treturn super()\n\tvar path: = real.path_join(str(GlobalSteam.logged_in_id)).path_join(\"save_data.dat\")\n\tif not FileAccess.file_exists(path):\n\t\treturn false\n\tvar file = FileAccess.open(path, FileAccess.READ)\n\tvar demo_data = file.get_var()\n\tfile.close()\n\treturn demo_data if demo_data else false"
+      "append": "# Mod API: the demo's save (for the demo achievement) is read from the real save\n# folder when the launch plays on the real save (ModAPI.game_save_dir()).\nfunc load_data_from_file():\n\tvar real: String = ModAPI.game_save_dir()\n\tif real == \"\":\n\t\treturn super()\n\tvar path: = real.path_join(str(GlobalSteam.logged_in_id)).path_join(\"save_data.dat\")\n\tif not FileAccess.file_exists(path):\n\t\treturn false\n\tvar file = FileAccess.open(path, FileAccess.READ)\n\tvar demo_data = file.get_var()\n\tfile.close()\n\treturn demo_data if demo_data else false"
     }
   }
 }

@@ -22,8 +22,8 @@ NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 RANGE_PART_RE = re.compile(r"^(\*|(\^|~|>=|<=|>|<|=)?\d+\.\d+\.\d+)$")
 
 STEAM_SCRIPT = "res://singletons/steam.gd"
-RETIRED = {"bhop_fix": "Now part of Sir Fallen Core."}
-CORE_NAME = "Sir Fallen Core"
+RETIRED = {"bhop_fix": "Now part of Sir Fallen Mod API."}
+CORE_NAME = "Sir Fallen Mod API"
 
 KNOWN_HOOKS = {
     "input_provider", "player_tick", "mode", "respawn_handler", "board_provider",
@@ -75,6 +75,14 @@ def normalize(man: dict) -> dict:
     v = dict(man)
     ver = manifest_version(man)
     v["_v"] = ver
+    # Mod API's id before the rename ("core"): older mods still name it.
+    if isinstance(v.get("requires"), dict) and "core" in v["requires"]:
+        req = dict(v["requires"])
+        req.setdefault("modapi", req.pop("core"))
+        v["requires"] = req
+    for k in ("load_after", "load_before"):
+        if isinstance(v.get(k), list):
+            v[k] = ["modapi" if x == "core" else x for x in v[k]]
     v.setdefault("type", "code")
     if "licence" not in v and "license" in v:
         v["licence"] = v["license"]
@@ -110,7 +118,7 @@ def normalize(man: dict) -> dict:
 
 
 def display_name(man) -> str:
-    if man.get("id") == "core":
+    if man.get("id") == "modapi":
         return CORE_NAME
     return str(man.get("name") or man.get("id") or "?")
 
@@ -127,7 +135,7 @@ def validate(man: dict, folder_id: str = None, core_api: int = 2) -> tuple:
     errs, warns = [], []
     ver = manifest_version(man)
     mid = man.get("id")
-    is_core = mid == "core"
+    is_core = mid == "modapi"
     if folder_id is not None and mid != folder_id:
         errs.append("manifest id %r is not the folder name %r" % (mid, folder_id))
     if not isinstance(mid, str) or not ID_RE.match(mid):
@@ -150,7 +158,7 @@ def validate(man: dict, folder_id: str = None, core_api: int = 2) -> tuple:
 
     if ver == 1:
         if man.get("extensions") and not is_core:
-            errs.append("only Core may extend game scripts in a v1 manifest (use manifest 2)")
+            errs.append("only Mod API may extend game scripts in a v1 manifest (use manifest 2)")
         warns.append("v1 manifest (no \"manifest\": 2); the index only lists v2")
         return errs, warns
 
@@ -167,9 +175,9 @@ def validate(man: dict, folder_id: str = None, core_api: int = 2) -> tuple:
         errs.append("source must be an https:// URL")
     api = man.get("sf_api")
     if not isinstance(api, int) or isinstance(api, bool):
-        errs.append("sf_api must be an integer (2 for this Core)")
+        errs.append("sf_api must be an integer (2 for this Mod API)")
     elif not is_core and api > core_api:
-        errs.append("sf_api %d is newer than Core provides (%d)" % (api, core_api))
+        errs.append("sf_api %d is newer than Mod API provides (%d)" % (api, core_api))
     gb = man.get("game_builds", [])
     if not isinstance(gb, list) or not all(isinstance(x, str) for x in gb):
         errs.append("game_builds must be a list of strings")
@@ -182,13 +190,13 @@ def validate(man: dict, folder_id: str = None, core_api: int = 2) -> tuple:
                 errs.append("requires: bad id %r" % k)
             if not _semver_range_ok(r):
                 errs.append("requires %s: bad version range %r" % (k, r))
-        if typ == "code" and not is_core and "core" not in req:
+        if typ == "code" and not is_core and "modapi" not in req:
             warns.append("code mods should require \"core\": \">=1.0.0\"")
     for k in ("conflicts", "load_after", "load_before"):
         lst = man.get(k, [])
         if not isinstance(lst, list) or not all(isinstance(x, str) and ID_RE.match(x) for x in lst):
             errs.append("%s must be a list of mod ids" % k)
-    if "core" in (man.get("load_before") or []):
+    if "modapi" in (man.get("load_before") or []):
         errs.append("%s can't load before %s." % (display_name(man), CORE_NAME))
     if "order" in man:
         warns.append("\"order\" is a v1 field (only a tiebreak); use load_after / load_before")
@@ -204,13 +212,13 @@ def validate(man: dict, folder_id: str = None, core_api: int = 2) -> tuple:
     if not is_core:
         for k in CORE_ONLY:
             if k in man:
-                errs.append("%s is for Core only" % k)
+                errs.append("%s is for Mod API only" % k)
     if typ == "pack":
         for k in PACK_FORBIDDEN:
             if k in man and man[k] not in ([], {}, None, False):
                 errs.append("a resource pack can't have %s" % k)
         for k in (man.get("requires") or {}):
-            if k != "core":
+            if k != "modapi":
                 errs.append("a resource pack can only require core")
         p = man.get("pack")
         if p is not None and not isinstance(p, dict):
@@ -224,10 +232,10 @@ def validate(man: dict, folder_id: str = None, core_api: int = 2) -> tuple:
             continue
         if not NAME_RE.match(a["name"]):
             errs.append("autoload name %r isn't an identifier" % a["name"])
-        if a["name"] in ("SFBoot", "SFCore") and not (is_core and a["name"] == "SFCore"):
+        if a["name"] in ("SFBoot", "ModAPI") and not (is_core and a["name"] == "ModAPI"):
             errs.append("autoload name %s belongs to the loader" % a["name"])
         if a.get("early") and not is_core:
-            errs.append("autoload %s: early is for Core only" % a["name"])
+            errs.append("autoload %s: early is for Mod API only" % a["name"])
         if a.get("stub"):
             if is_core:
                 warns.append("autoload %s is a v1 stub (Wave 2 removes it)" % a["name"])
@@ -241,14 +249,14 @@ def validate(man: dict, folder_id: str = None, core_api: int = 2) -> tuple:
             if k not in EXT_FIELDS:
                 warns.append("extension %s: unknown field %r" % (e["target"], k))
         if (e.get("replace") or e.get("manual")) and not is_core:
-            errs.append("extension %s: replace/manual are Core only" % e["target"])
+            errs.append("extension %s: replace/manual are Mod API only" % e["target"])
         if not e.get("replace"):
             if not isinstance(e.get("script"), str):
                 errs.append("extension %s needs script" % e["target"])
             if not isinstance(e.get("overrides"), list):
                 errs.append("extension %s needs overrides (may be [])" % e["target"])
         if e.get("target") == STEAM_SCRIPT and not is_core:
-            errs.append("only Core may extend steam.gd")
+            errs.append("only Mod API may extend steam.gd")
         if not is_core and isinstance(e.get("script"), str):
             want = "res://sfmods/%s/ext/%s" % (mid, e["target"][len("res://"):])
             if e["script"] != want:
@@ -308,8 +316,8 @@ def load_order(mods: list) -> list:
     edges = set()
     for m in mods:
         mid = m["id"]
-        if mid != "core" and "core" in by_id:
-            edges.add(("core", mid))
+        if mid != "modapi" and "modapi" in by_id:
+            edges.add(("modapi", mid))
         for d in (m.get("requires") or {}):
             if d in by_id and d != mid:
                 edges.add((d, mid))
@@ -317,7 +325,7 @@ def load_order(mods: list) -> list:
             if x in by_id and x != mid:
                 edges.add((x, mid))
         for x in (m.get("load_before") or []):
-            if x == "core":
+            if x == "modapi":
                 raise OrderError("%s can't load before %s." % (display_name(m), CORE_NAME))
             if x in by_id and x != mid:
                 edges.add((mid, x))
@@ -326,7 +334,7 @@ def load_order(mods: list) -> list:
         preds[b].add(a)
 
     def key(i):
-        return (0 if i == "core" else 1, _num(by_id[i].get("order"), 1e9), i)
+        return (0 if i == "modapi" else 1, _num(by_id[i].get("order"), 1e9), i)
 
     placed, out = set(), []
     while True:
@@ -377,12 +385,12 @@ def autoload_plan(order: list, vanilla: list) -> list:
             if name in vanilla_names or name == "SFBoot":
                 raise PlanError("%s declares autoload %s, which is the game's or the loader's" % (mid, name))
             if a.get("early"):
-                if mid != "core":
-                    raise PlanError("%s declares an early autoload (%s); only Core may" % (mid, name))
+                if mid != "modapi":
+                    raise PlanError("%s declares an early autoload (%s); only Mod API may" % (mid, name))
                 early.append((name, a["path"]))
                 continue
-            if name == "SFCore":
-                raise PlanError("%s declares autoload SFCore, which is Core's" % mid)
+            if name == "ModAPI":
+                raise PlanError("%s declares autoload ModAPI, which is Mod API's" % mid)
             prev = late.get(name)
             if not a.get("stub"):
                 if name in owner and owner[name] != mid:
@@ -497,10 +505,10 @@ def overlap_report(order: list, link_source, game_methods, class_name_targets=fr
       link_source(mod_id, script_path) -> the link's text, or None if unreadable
       game_methods(target) -> set of the game script's function names (with its parents')
       class_name_targets: game script paths that have a class_name
-      core_protected: ["<target>:<method>"] (default: Core's manifest "protected")"""
+      core_protected: ["<target>:<method>"] (default: Mod API's manifest "protected")"""
     mods_by_id = {m["id"]: m for m in order}
     if core_protected is None:
-        core_protected = (mods_by_id.get("core") or {}).get("protected", []) or []
+        core_protected = (mods_by_id.get("modapi") or {}).get("protected", []) or []
     protected = set(core_protected)
     findings, targets = [], {}
 
@@ -516,7 +524,7 @@ def overlap_report(order: list, link_source, game_methods, class_name_targets=fr
             t = e.get("target", "")
             if e.get("replace"):
                 continue
-            if m["id"] != "core":
+            if m["id"] != "modapi":
                 if t in class_name_targets:
                     find("error", "class_name_target",
                          "%s extends %s, which has a class_name; mods can only reach it through the SF API." % (display_name(m), _stem(t) + ".gd"),
@@ -526,7 +534,7 @@ def overlap_report(order: list, link_source, game_methods, class_name_targets=fr
                     find("error", "steam_target", "%s extends steam.gd; only %s may." % (display_name(m), CORE_NAME), [m["id"]], t)
                     continue
             elif t == STEAM_SCRIPT:
-                continue      # Core's steam link sits under the gate, outside the chains
+                continue      # Mod API's steam link sits under the gate, outside the chains
             groups.setdefault(t, []).append((m, e))
 
     for t in sorted(groups):
@@ -545,13 +553,13 @@ def overlap_report(order: list, link_source, game_methods, class_name_targets=fr
             for f in sorted(actual):
                 if f in NEVER_SUPER:
                     continue
-                how = "replace" if (f in declared_rep and mid != "core") else "override"
+                how = "replace" if (f in declared_rep and mid != "modapi") else "override"
                 methods.setdefault(f, []).append({"mod": mid, "how": how})
                 if f not in declared_over and f not in declared_rep:
                     find("warn", "undeclared_override",
                          "%s changes %s.%s but doesn't list it in overrides or replaces." % (display_name(m), _stem(t), f),
                          [mid], t, f)
-                elif how == "override" and mid != "core" and src is not None and not info[f]["super"]:
+                elif how == "override" and mid != "modapi" and src is not None and not info[f]["super"]:
                     find("warn", "no_super",
                          "%s lists %s.%s in overrides but it doesn't call super()." % (display_name(m), _stem(t), f),
                          [mid], t, f)

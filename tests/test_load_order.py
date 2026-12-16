@@ -23,68 +23,68 @@ def order_ids(mods):
 
 class LoadOrderVectors(unittest.TestCase):
     def test_1_legacy_order(self):
-        self.assertEqual(order_ids([mod("core"), mod("a", order=1), mod("b", order=2)]), ["core", "a", "b"])
+        self.assertEqual(order_ids([mod("modapi"), mod("a", order=1), mod("b", order=2)]), ["modapi", "a", "b"])
 
     def test_2_by_id(self):
-        self.assertEqual(order_ids([mod("core"), mod("b"), mod("a")]), ["core", "a", "b"])
+        self.assertEqual(order_ids([mod("modapi"), mod("b"), mod("a")]), ["modapi", "a", "b"])
 
     def test_3_load_after_beats_order(self):
-        self.assertEqual(order_ids([mod("core"), mod("a", order=1, load_after=["b"]), mod("b", order=2)]),
-                         ["core", "b", "a"])
+        self.assertEqual(order_ids([mod("modapi"), mod("a", order=1, load_after=["b"]), mod("b", order=2)]),
+                         ["modapi", "b", "a"])
 
     def test_4_requires(self):
-        self.assertEqual(order_ids([mod("core"), mod("a", order=1, requires={"c": "*"}), mod("c", order=5), mod("d", order=2)]),
-                         ["core", "d", "c", "a"])
+        self.assertEqual(order_ids([mod("modapi"), mod("a", order=1, requires={"c": "*"}), mod("c", order=5), mod("d", order=2)]),
+                         ["modapi", "d", "c", "a"])
 
     def test_5_cycle_two(self):
         with self.assertRaises(L.OrderError) as cm:
-            L.load_order([mod("core"), mod("a", load_before=["b"]), mod("b", load_before=["a"])])
+            L.load_order([mod("modapi"), mod("a", load_before=["b"]), mod("b", load_before=["a"])])
         self.assertEqual(str(cm.exception),
                          "Mods must load in a circle: a -> b -> a. Remove one of their load_after / load_before / requires.")
 
     def test_6_load_after_not_chosen(self):
-        self.assertEqual(order_ids([mod("core"), mod("a", load_after=["x"])]), ["core", "a"])
+        self.assertEqual(order_ids([mod("modapi"), mod("a", load_after=["x"])]), ["modapi", "a"])
 
     def test_7_frogorians_mods(self):
-        mods = [mod("core"), mod("tas", order=4), mod("practice", order=2), mod("uncapped_fps", order=1.5),
+        mods = [mod("modapi"), mod("tas", order=4), mod("practice", order=2), mod("uncapped_fps", order=1.5),
                 mod("unlock_everything", order=1), mod("level_editor", order=3)]
-        self.assertEqual(order_ids(mods), ["core", "unlock_everything", "uncapped_fps", "practice", "level_editor", "tas"])
+        self.assertEqual(order_ids(mods), ["modapi", "unlock_everything", "uncapped_fps", "practice", "level_editor", "tas"])
 
     def test_8_load_before_core(self):
         with self.assertRaises(L.OrderError) as cm:
-            L.load_order([mod("core"), mod("a", load_before=["core"])])
-        self.assertEqual(str(cm.exception), "A can't load before Sir Fallen Core.")
+            L.load_order([mod("modapi"), mod("a", load_before=["modapi"])])
+        self.assertEqual(str(cm.exception), "A can't load before Sir Fallen Mod API.")
 
     def test_9_cycle_three(self):
         with self.assertRaises(L.OrderError) as cm:
-            L.load_order([mod("core"), mod("a", load_after=["c"]), mod("b", load_after=["a"]),
+            L.load_order([mod("modapi"), mod("a", load_after=["c"]), mod("b", load_after=["a"]),
                           mod("c", load_after=["b"]), mod("d")])
         self.assertEqual(str(cm.exception),
                          "Mods must load in a circle: a -> b -> c -> a. Remove one of their load_after / load_before / requires.")
 
     def test_10_load_before(self):
-        self.assertEqual(order_ids([mod("core"), mod("z", order=1), mod("y"), mod("x", load_before=["z"])]),
-                         ["core", "x", "z", "y"])
+        self.assertEqual(order_ids([mod("modapi"), mod("z", order=1), mod("y"), mod("x", load_before=["z"])]),
+                         ["modapi", "x", "z", "y"])
 
 
 class LoadOrderExtra(unittest.TestCase):
     def test_input_order_does_not_matter(self):
-        a = [mod("core"), mod("b", load_after=["a"]), mod("a"), mod("c", order=0.5)]
+        a = [mod("modapi"), mod("b", load_after=["a"]), mod("a"), mod("c", order=0.5)]
         b = list(reversed(a))
         self.assertEqual(order_ids(a), order_ids(b))
-        self.assertEqual(order_ids(a), ["core", "c", "a", "b"])
+        self.assertEqual(order_ids(a), ["modapi", "c", "a", "b"])
 
     def test_numbers_compare_as_numbers(self):
-        self.assertEqual(order_ids([mod("core"), mod("a", order=10), mod("b", order=9)]), ["core", "b", "a"])
+        self.assertEqual(order_ids([mod("modapi"), mod("a", order=10), mod("b", order=9)]), ["modapi", "b", "a"])
 
     def test_duplicate_edges_count_once(self):
-        self.assertEqual(order_ids([mod("core"), mod("a", load_before=["b"]), mod("b", load_after=["a"], requires={"a": "*"})]),
-                         ["core", "a", "b"])
+        self.assertEqual(order_ids([mod("modapi"), mod("a", load_before=["b"]), mod("b", load_after=["a"], requires={"a": "*"})]),
+                         ["modapi", "a", "b"])
 
     def test_cycle_found_downstream(self):
         # "a" is not in the cycle; the walk starts there and finds b <-> c.
         with self.assertRaises(L.OrderError) as cm:
-            L.load_order([mod("core"), mod("a", load_after=["b"]), mod("b", load_after=["c"]), mod("c", load_after=["b"])])
+            L.load_order([mod("modapi"), mod("a", load_after=["b"]), mod("b", load_after=["c"]), mod("c", load_after=["b"])])
         self.assertIn("b -> c -> b.", str(cm.exception))
 
 
@@ -93,20 +93,20 @@ VANILLA = [("Utils", "res://singletons/utils.gd"), ("Stats", "res://singletons/s
 
 class AutoloadPlan(unittest.TestCase):
     def core(self):
-        return {"id": "core", "autoloads": [
-            {"name": "SFCore", "path": "res://sfmods/core/sf_core.gd", "early": True},
-            {"name": "TASManager", "path": "res://sfmods/core/stubs/tas_manager.gd", "stub": True},
-        ], "extensions": [{"target": "res://singletons/stats.gd", "script": "res://sfmods/core/ext/singletons/stats.gd",
+        return {"id": "modapi", "autoloads": [
+            {"name": "ModAPI", "path": "res://sfmods/modapi/mod_api.gd", "early": True},
+            {"name": "TASManager", "path": "res://sfmods/modapi/stubs/tas_manager.gd", "stub": True},
+        ], "extensions": [{"target": "res://singletons/stats.gd", "script": "res://sfmods/modapi/ext/singletons/stats.gd",
                            "autoload": "Stats"}]}
 
     def test_core_only(self):
         plan = L.autoload_plan([self.core()], VANILLA)
         self.assertEqual(plan, [
             ("SFBoot", "res://sfboot/boot.gd"),
-            ("SFCore", "res://sfmods/core/sf_core.gd"),
+            ("ModAPI", "res://sfmods/modapi/mod_api.gd"),
             ("Utils", "res://singletons/utils.gd"),
-            ("Stats", "res://sfmods/core/ext/singletons/stats.gd"),
-            ("TASManager", "res://sfmods/core/stubs/tas_manager.gd"),
+            ("Stats", "res://sfmods/modapi/ext/singletons/stats.gd"),
+            ("TASManager", "res://sfmods/modapi/stubs/tas_manager.gd"),
         ])
 
     def test_last_link_of_an_autoload_wins(self):

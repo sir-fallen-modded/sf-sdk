@@ -4,7 +4,7 @@ func _ready():
 		{"btn": gameplay_button, "page": gameplay_menu}, 
 	]
 
-	# Core: multiplayer is off while modded, so the Online tab isn't registered.
+	# Mod API: multiplayer is off while modded, so the Online tab isn't registered.
 	# (Hand-merged 2026-12-06 with the game's 3.000.009 _ready().)
 	multiplayer_button.hide()
 	_tabs.append_array([

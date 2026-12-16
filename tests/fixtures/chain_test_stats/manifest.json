@@ -4,11 +4,11 @@
   "name": "Chain Test Stats",
   "version": "1.0.0",
   "type": "code",
-  "description": "Test only (SPEC 15.2): a second link on the Stats autoload, on top of Core's. Its autoload prints a line that uses a function the link adds and Core's Stats.dev_mode.",
+  "description": "Test only (SPEC 15.2): a second link on the Stats autoload, on top of Mod API's. Its autoload prints a line that uses a function the link adds and Mod API's Stats.dev_mode.",
   "authors": ["Frogorian"],
   "licence": "MIT",
   "sf_api": 2,
-  "requires": { "core": ">=1.0.0" },
+  "requires": { "modapi": ">=1.0.0" },
   "autoloads": [
     { "name": "ChainTestStats", "path": "res://sfmods/chain_test_stats/ping.gd" }
   ],

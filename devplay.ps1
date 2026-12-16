@@ -1,7 +1,7 @@
 # Test the loader and mods in the Steam game WITHOUT the mod manager.
 #
-#   .\devplay.ps1 core                      Core only (loader + gate + Core's extensions)
-#   .\devplay.ps1 tas practice              Core + those mods (+ whatever they need)
+#   .\devplay.ps1 modapi                      Mod API only (loader + gate + Mod API's extensions)
+#   .\devplay.ps1 tas practice              Mod API + those mods (+ whatever they need)
 #   .\devplay.ps1 -Report                   after quitting: what the loader reported
 #
 # It builds the mods (sfmod build), assembles dist\devplay\ the way the manager

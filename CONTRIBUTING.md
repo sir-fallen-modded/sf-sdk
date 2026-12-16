@@ -11,7 +11,7 @@ security problem or a malicious mod? Don't open an issue: see
 ## Ways to help
 
 - Make a mod or a resource pack (below).
-- Fix a bug or improve the loader, `sfmod`, the manager or Core.
+- Fix a bug or improve the loader, `sfmod`, the manager or Mod API.
 - Test in the game and report what happened.
 - Improve the docs.
 
@@ -31,7 +31,7 @@ Repos: `https://github.com/<org>/<repo>` (TODO: the org doesn't exist yet).
 - Frogorian reviews and merges every pull request for now. Trusted reviewers may
   join later; they are listed in each repo's `CODEOWNERS`.
 - A reviewer may ask for changes. That's normal.
-- Changes to the loader, Core's safety parts (Steam gate, paid-DLC guard, zip
+- Changes to the loader, Mod API's safety parts (Steam gate, paid-DLC guard, zip
   checks), signing or the scanner get the closest look.
 - Mods get listed through a separate review: a pull request to `sf-mods-index`
   ([SUBMITTING.md](../sf-mods-index/SUBMITTING.md)).
@@ -54,7 +54,7 @@ Repos: `https://github.com/<org>/<repo>` (TODO: the org doesn't exist yet).
   autoload plan are in `tools/sfmodlib.py` and in the manager
   (`src/core/resolve.ts`, `src/core/overridecfg.ts`). Change both, and keep the
   test vectors (SPEC 6.2) passing in both.
-- Core's links in `mods/core/res/sfmods/core/ext/` and the level replacements
+- Mod API's links in `mods/modapi/res/sfmods/modapi/ext/` and the level replacements
   are generated. Change `tools/convert_rules.json` and run `sfmod convert`
   instead of editing them.
 - Plain, short comments and docs.

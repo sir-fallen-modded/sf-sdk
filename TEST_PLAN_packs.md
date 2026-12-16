@@ -62,8 +62,8 @@ If the game doesn't start at all with a pack on, look at the end of
 
 ## Already loaded (step 9)
 
-Core extends `items/spring.gd`, and that script preloads `spring2.png`. Since
-Wave 3 the loader applies packs **before** it chains Core's extensions, so the
+Mod API extends `items/spring.gd`, and that script preloads `spring2.png`. Since
+Wave 3 the loader applies packs **before** it chains Mod API's extensions, so the
 spring picture is already the pack's when the chain compiles `spring.gd`. The
 report lists `spring2.png` under `applied` only, not under `in_place`.
 
@@ -90,7 +90,7 @@ You need the fallback if a step fails **and** the report lists the file under
    built exe). The game inherits the variable.
 2. Play the failing step again. The report shows `"node_swap": true`.
 3. Now right? The fallback is needed: tell an agent to make it the default
-   (or move it into Core, SPEC 7.3). Still wrong? Neither works: the last
+   (or move it into Mod API, SPEC 7.3). Still wrong? Neither works: the last
    fallback is an `sfmod pack --import` run that you do with a Godot editor
    (SPEC 7.3). Not built.
 

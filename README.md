@@ -6,7 +6,7 @@ The game-side half of Sir Fallen modding:
 - the design notes.
 
 Mods are not in this repo. Each mod is its own repo in `../mods/<id>`
-(Core too).
+(Mod API too).
 
 - How it works: [DESIGN.md](DESIGN.md). Shared formats: `SPEC.md` in the
   workspace (sections 1 to 7 for mod authors).
@@ -25,7 +25,7 @@ tools/sfmod.py            the tool (+ sfmodlib.py: manifest, load order, overlap
 tools/gdsplit.py          splits a GDScript file into its members
 tools/gameapi.py          what sfmod knows about the game: the decompile or game_api.json
 game_api/game_api.json    the game's file list, script signatures and pack files (no code)
-tools/convert_rules.json  which game scripts Core extends, plus hand edits
+tools/convert_rules.json  which game scripts Mod API extends, plus hand edits
 tools/resolved/           hand merges for `sfmod convert`
 tools/sfscan/             the mod scanner, vendored from sf-mods-index (VENDORED.txt: commit, sha256s)
 sfmod.ps1                 runs sfmod.py in WSL from Windows
@@ -90,7 +90,7 @@ After a game update: decompile again, run `game-api`, commit the new file.
 .\sfmod.ps1 status                 # what's built, what's in the local index
 .\sfmod.ps1 vendor-scanner [--check]  # copy sf-mods-index\scanner (as committed) into tools\sfscan
 .\sfmod.ps1 game-api [--check]     # Frogorian only: game_api\game_api.json from the decompile
-.\sfmod.ps1 convert                # Frogorian only: fork scripts -> Core's links
+.\sfmod.ps1 convert                # Frogorian only: fork scripts -> Mod API's links
 .\sfmod.ps1 sync [mod]             # Frogorian only: fork files -> the mods (sync.json)
 ```
 
@@ -110,7 +110,7 @@ python3 -m unittest discover -s tests
 
 ## Status
 
-- Loader and Core: rewritten for chains and the SF API (sf_api 2). Not yet run
+- Loader and Mod API: rewritten for chains and the SF API (sf_api 2). Not yet run
   in the game. See [TEST_PLAN.md](TEST_PLAN.md).
 - Resource packs (`packs.gd`, `sfpack.py`): in progress.
 - `check` runs the scanner from `sf-mods-index/scanner` when that repo is next

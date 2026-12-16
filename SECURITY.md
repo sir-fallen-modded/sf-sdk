@@ -31,8 +31,8 @@ came from.
 - Ways for a mod to get round the loader's rules (run native code, write
   outside the modded save, reach Steam leaderboards, unlock paid DLC).
 - `sfmod`: signing, building, the write guard.
-- Sir Fallen Core's safety parts (paid-DLC guard, Steam routing): report them
-  here or in Core's repo.
+- Sir Fallen Mod API's safety parts (paid-DLC guard, Steam routing): report them
+  here or in Mod API's repo.
 
 ## Not in scope
 
