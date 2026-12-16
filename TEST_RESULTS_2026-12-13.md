@@ -223,3 +223,16 @@ SirFallenModdedNext)" passed (636 files).
 
 Not checkable by an agent (the real save): TEST_PLAN 2.5 and 3.6 backups /
 restore are Frogorian's.
+
+## Ninth round: the save wipe (2026-12-15, agent, test folder)
+
+Frogorian's first real-save launch wiped the save (restored from the manager's
+backup). Reproduced in the agents' folder with a copy of that save, holding
+backtick (Practice) from startup through the splash: before the fix, gold 0
+and the Tutorial Town guide after the opening. After the fix, same steps: gold
+70, guide "All done"; Practice off and a restart then saved the full save
+(51,684 bytes). Safety net: with a near-empty save loaded and the full save put
+on disk behind the game's back, every save was refused (44, "0 finished levels
+in memory, 837 in ..."), the file stayed unchanged, the on-screen notice and the
+report warning showed. "Saves untouched (SirFallen, SirFallenModded,
+SirFallenModdedNext)" passed throughout.

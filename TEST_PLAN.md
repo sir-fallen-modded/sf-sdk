@@ -376,6 +376,11 @@ had already loaded and that were changed in place), `skipped` (and why),
       its board (kept on this PC); the downloaded level's time is on its board
       on the level server (another PC or the server's page shows it). A run
       with practice or TAS on still isn't sent to the server.
+- [ ] **Practice during the splash (the 2026-12-15 wipe):** hold backtick
+      while the game starts, through the splash. After the opening, the pause
+      menu shows your gold and the guide "All done"; switch Practice off,
+      restart the level: your save is still your save (Settings > Save backups
+      lets you check sizes).
 - [ ] **Settings:** change a setting (volume) modded; it's the same without
       mods (one `settings.cfg`, the real one).
 - [ ] **Steam Cloud:** after a modded session, look at
