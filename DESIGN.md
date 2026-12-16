@@ -10,13 +10,13 @@ pieces work and why.
 ## How a modded launch works
 
 ```
-Mod Manager (Tauri)                       %LOCALAPPDATA%\SirFallenMods\
+Mod Manager (Tauri)                       %LOCALAPPDATA%\SirFallenModManager\
   Play ─► copies sir_fallen.exe + DLLs ─► runtime\<buildid>\sir_fallen.exe   (Steam folder: read only)
           writes override.cfg, sf_launch.json (format 2), sfboot\*.gd
           starts runtime\<buildid>\sir_fallen.exe ++ --sf-launch=...
 
 Godot startup (override.cfg next to the exe):
-  user dir = SirFallenModded (the mods' files); the game's own save and settings
+  user dir = SirFallenMods (the mods' files); the game's own save and settings
              stay in %APPDATA%\SirFallen (Mod API's SaveAndLoad link)
   autoloads: SFBoot, ModAPI, <game's, some pointed at the top link of their chain>, <mods'>
 
@@ -189,7 +189,7 @@ the rest. Mods reach boards through `ModAPI.register_board_provider`.
 - Modded play uses the player's real save (`%APPDATA%\SirFallen`): the launch
   file says `"game_save": "SirFallen"`, and Mod API's SaveAndLoad link puts the
   save and `settings.cfg` there. The game's `user://` is the mods' folder,
-  `%APPDATA%\SirFallenModded` (levels, TAS movies, mod settings, logs), which
+  `%APPDATA%\SirFallenMods` (levels, TAS movies, mod settings, logs), which
   Steam Cloud doesn't sync.
 - Progress doesn't count in assisted runs (TAS, practice, teleport, dev mode)
   or Level Editor levels (`ModAPI.progress_counts`): nothing is saved, and on

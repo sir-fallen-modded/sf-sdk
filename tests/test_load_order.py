@@ -138,8 +138,8 @@ class AutoloadPlan(unittest.TestCase):
             L.autoload_plan([self.core(), a], VANILLA)
 
     def test_cfg_text_user_dir(self):
-        text = L.override_cfg_text("; x", [("SFBoot", "res://sfboot/boot.gd")], VANILLA, "SirFallenModdedNext")
-        self.assertIn('config/custom_user_dir_name="SirFallenModdedNext"', text)
+        text = L.override_cfg_text("; x", [("SFBoot", "res://sfboot/boot.gd")], VANILLA, "SirFallenModsNext")
+        self.assertIn('config/custom_user_dir_name="SirFallenModsNext"', text)
         self.assertIn("Utils=null", text)
         self.assertIn('SFBoot="*res://sfboot/boot.gd"', text)
 

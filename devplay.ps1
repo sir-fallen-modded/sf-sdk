@@ -9,18 +9,19 @@
 # Steam game's exe + DLLs into it (the Steam folder is only read), and starts it.
 #
 # This is the public workspace: it only ever runs the NEXT edition. Mods' files
-# (levels, TAS movies, mod settings, logs) go in %APPDATA%\SirFallenModdedNext
+# (levels, TAS movies, mod settings, logs) go in %APPDATA%\SirFallenModsNext
 # (the game's user://); the game's own save is your REAL one, %APPDATA%\SirFallen,
 # like with the manager: progress and achievements count, leaderboards are off.
 # Before it starts, your save is backed up the way the Next manager does it
-# (%LOCALAPPDATA%\SirFallenModsNext\save_backups: its Settings > Save backups
-# lists them and restores them). The friends-test %APPDATA%\SirFallenModded is
-# checked to be untouched.
+# (%LOCALAPPDATA%\SirFallenModManagerNext\save_backups: its Settings > Save backups
+# lists them and restores them). The friends' manager's mods' folder
+# (%APPDATA%\SirFallenModded, SirFallenMods once they update) is checked to be
+# untouched.
 #
 # Run by an agent (Claude Code sets CLAUDECODE=1), everything stays in the
 # agent's own test folder, %APPDATA%\SirFallenModdedAgent (a fresh save, no
-# achievements), and SirFallen, SirFallenModded and SirFallenModdedNext are all
-# checked to be untouched.
+# achievements), and SirFallen, the friends' folders and your Next mods' folder
+# are all checked to be untouched.
 
 param([switch]$Report, [switch]$NoBuild, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Mods)
 
@@ -29,12 +30,13 @@ $sdk = $PSScriptRoot
 $dev = Join-Path $sdk 'dist\devplay'
 $appId = '2880990'
 $agent = $env:CLAUDECODE -eq '1' -or $env:SF_AGENT -eq '1'
-$nextDir = if ($agent) { 'SirFallenModdedAgent' } else { 'SirFallenModdedNext' }
+$nextDir = if ($agent) { 'SirFallenModdedAgent' } else { 'SirFallenModsNext' }
 
 $save = Join-Path $env:APPDATA 'SirFallen'
-# The folders that must never change: the friends-test modded folder, and for
-# an agent also your real save and your Next mods' folder.
-$guardedNames = if ($agent) { @('SirFallen', 'SirFallenModded', 'SirFallenModdedNext') } else { @('SirFallenModded') }
+# The folders that must never change: the friends' manager's mods' folder
+# (SirFallenModded until they update, SirFallenMods after), and for an agent
+# also your real save and your Next mods' folder (under its old and new name).
+$guardedNames = if ($agent) { @('SirFallen', 'SirFallenModded', 'SirFallenMods', 'SirFallenModdedNext', 'SirFallenModsNext') } else { @('SirFallenModded', 'SirFallenMods') }
 $guarded = @($guardedNames | ForEach-Object { Join-Path $env:APPDATA $_ })
 $guardLabel = 'Saves untouched (' + ($guardedNames -join ', ') + ')'
 $hashFile = Join-Path $dev 'steam_save_hashes.json'
@@ -62,6 +64,16 @@ if ($Report) {
 if (Get-Process -Name 'sir_fallen' -ErrorAction SilentlyContinue) { throw 'Sir Fallen is running. Close it first.' }
 if (-not (Get-Process -Name 'steam' -ErrorAction SilentlyContinue)) { throw 'Steam is not running. Start Steam first.' }
 
+# The Next folders' old names (before 2026-12-16) -> the new ones, the way the
+# Next manager does it at start. Yours only; an agent never moves them.
+if (-not $agent) {
+    foreach ($pair in @(@($env:LOCALAPPDATA, 'SirFallenModsNext', 'SirFallenModManagerNext'), @($env:APPDATA, 'SirFallenModdedNext', 'SirFallenModsNext'))) {
+        $from = Join-Path $pair[0] $pair[1]; $to = Join-Path $pair[0] $pair[2]
+        if ((Test-Path $from) -and -not (Test-Path $to)) { Rename-Item $from $pair[2]; Write-Host "Renamed $from to $($pair[2])" }
+        elseif ((Test-Path $from) -and (Test-Path $to)) { Write-Host "Note: $from is still there next to $to (used now). Copy anything you need from it, then delete it." -ForegroundColor Yellow }
+    }
+}
+
 if (-not $NoBuild) {
     & (Join-Path $sdk 'sfmod.ps1') build all
     if ($LASTEXITCODE -ne 0) { throw 'sfmod build failed' }
@@ -78,7 +90,7 @@ if ($cfgBytes.Length -ge 3 -and $cfgBytes[0] -eq 0xEF -and $cfgBytes[1] -eq 0xBB
     throw 'dist\devplay\override.cfg starts with a byte-order mark; Godot would ignore its save folder. Run devprep again (never edit it with Set-Content).'
 }
 
-# Next edition only: never the live SirFallenModded from this workspace.
+# Next edition only: never the live SirFallenMods from this workspace.
 $launch = Get-Content (Join-Path $dev 'sf_launch.json') -Raw | ConvertFrom-Json
 $cfg = Get-Content (Join-Path $dev 'override.cfg') -Raw
 if ([string]$launch.user_dir -ne $nextDir -or -not $cfg.Contains("custom_user_dir_name=""$nextDir""")) {
@@ -108,7 +120,7 @@ if (-not $agent -and (Test-Path $save)) {
     $parts = @(Get-ChildItem $save | Where-Object { ($_.PSIsContainer -and ($_.Name -match '^\d+$' -or $_.Name -eq 'custom_player_texture')) -or (-not $_.PSIsContainer -and $_.Name -eq 'settings.cfg') })
     $accounts = @($parts | Where-Object { $_.PSIsContainer -and $_.Name -match '^\d+$' } | ForEach-Object { $_.Name })
     if ($accounts.Count -gt 0) {
-        $root = Join-Path $env:LOCALAPPDATA 'SirFallenModsNext\save_backups'
+        $root = Join-Path $env:LOCALAPPDATA 'SirFallenModManagerNext\save_backups'
         function Get-Backups {
             @(Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
                 $info = Join-Path $_.FullName 'backup.json'

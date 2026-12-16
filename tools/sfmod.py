@@ -78,11 +78,11 @@ CORE_EXT = os.path.join(MODS, "modapi", "res", "sfmods", "modapi", "ext")
 MANAGER_DIR = os.path.abspath(os.environ.get("SF_MANAGER", os.path.join(WORKSPACE, "sf-mod-manager")))
 PUBLISH = os.path.abspath(os.environ.get("SF_PUBLISH_DIR", os.path.join(WORKSPACE, "_local_publish")))
 INDEX_REPO = os.path.abspath(os.environ.get("SF_INDEX_REPO", os.path.join(WORKSPACE, "sf-mod-manager", "index")))
-# next = this workspace (SirFallenModdedNext, local server); live = the real names at launch.
+# next = this workspace (SirFallenModsNext, local server); live = the real names at launch.
 EDITION = os.environ.get("SF_EDITION", "next")
-USER_DIRS = {"next": "SirFallenModdedNext", "live": "SirFallenModded"}
+USER_DIRS = {"next": "SirFallenModsNext", "live": "SirFallenMods"}
 # An agent (Claude Code sets CLAUDECODE=1; sfmod.ps1 passes it on as SF_AGENT=1)
-# gets a save folder of its own, so SirFallenModdedNext is only ever Frogorian's.
+# gets a save folder of its own, so SirFallenModsNext is only ever Frogorian's.
 AGENT_USER_DIR = "SirFallenModdedAgent"
 AGENT = os.environ.get("SF_AGENT") == "1" or os.environ.get("CLAUDECODE") == "1"
 LOCAL_SERVER = "http://127.0.0.1:8790"

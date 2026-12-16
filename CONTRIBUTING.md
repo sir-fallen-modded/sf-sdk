@@ -67,8 +67,8 @@ How modded play treats your game:
   achievements count. Runs with an assisted mode (TAS, practice) and Level
   Editor levels don't count at all.
 - The manager backs the save up before every launch
-  (`%LOCALAPPDATA%\SirFallenMods\save_backups\`) and can restore it.
-- Mods' own files go in `%APPDATA%\SirFallenModded`, apart from the save.
+  (`%LOCALAPPDATA%\SirFallenModManager\save_backups\`) and can restore it.
+- Mods' own files go in `%APPDATA%\SirFallenMods`, apart from the save.
 - Modded runs never reach Steam leaderboards: the loader blocks those writes.
   The Steam game folder is only ever read.
 
