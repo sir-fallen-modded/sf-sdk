@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(SDK, "tools"))
 import sfmod as S  # noqa: E402
 
 VENDORED = os.path.join(SDK, "tools", "sfscan")
-INDEX_SCANNER = os.path.join(WORKSPACE, "sf-mods-index", "scanner")
+INDEX_SCANNER = os.path.join(WORKSPACE, "sf-mod-manager", "index", "scanner")
 
 
 def sha(path):
@@ -31,7 +31,7 @@ class Vendored(unittest.TestCase):
         for f, h in rec.items():
             self.assertEqual(sha(os.path.join(VENDORED, f)), h, f)
 
-    @unittest.skipUnless(os.path.isfile(os.path.join(INDEX_SCANNER, "sfscan.py")), "no sf-mods-index next door")
+    @unittest.skipUnless(os.path.isfile(os.path.join(INDEX_SCANNER, "sfscan.py")), "no sf-mod-manager/index next door")
     def test_matches_the_index_repo(self):
         for f in S.SCANNER_FILES:
             src = S.scanner_source(f)

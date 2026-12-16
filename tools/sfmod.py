@@ -15,7 +15,7 @@ python3 in WSL from sf-sdk: python3 tools/sfmod.py <command>.
     index                sign dist/ into _local_publish/mods/index-v2.json (+ v1 index.json), test key
     publish              copy the blobs next to the index in _local_publish/mods (local; no network)
     publish-manager      the built manager's update into _local_publish/manager (local)
-    vendor-scanner       copy sf-mods-index/scanner into tools/sfscan (with its source hash)
+    vendor-scanner       copy sf-mod-manager/index/scanner into tools/sfscan (with its source hash)
     game-api             write game_api/game_api.json from the decompile (no code in it)
     devprep [mods]       dist/devplay/: override.cfg, sf_launch.json, sfboot/, mod zips
     devreport            read dist/devplay/sf_report.json
@@ -77,7 +77,7 @@ CONFLICTS = os.path.join(HERE, "conflicts")   # written by convert when a merge 
 CORE_EXT = os.path.join(MODS, "core", "res", "sfmods", "core", "ext")
 MANAGER_DIR = os.path.abspath(os.environ.get("SF_MANAGER", os.path.join(WORKSPACE, "sf-mod-manager")))
 PUBLISH = os.path.abspath(os.environ.get("SF_PUBLISH_DIR", os.path.join(WORKSPACE, "_local_publish")))
-INDEX_REPO = os.path.abspath(os.environ.get("SF_INDEX_REPO", os.path.join(WORKSPACE, "sf-mods-index")))
+INDEX_REPO = os.path.abspath(os.environ.get("SF_INDEX_REPO", os.path.join(WORKSPACE, "sf-mod-manager", "index")))
 # next = this workspace (SirFallenModdedNext, local server); live = the real names at launch.
 EDITION = os.environ.get("SF_EDITION", "next")
 USER_DIRS = {"next": "SirFallenModdedNext", "live": "SirFallenModded"}
@@ -687,7 +687,7 @@ def git_out(repo, *args):
 
 
 # ---------------------------------------------------------------------------
-# scanner (canonical copy in sf-mods-index/scanner, vendored into tools/sfscan)
+# scanner (canonical copy in sf-mod-manager/index/scanner, vendored into tools/sfscan)
 # ---------------------------------------------------------------------------
 
 _SCANNER = []
@@ -729,7 +729,7 @@ def scan_mod(mod_id, version=2):
     them anyway; moving a mod to v2 makes them errors."""
     sc = scanner()
     if sc is None:
-        return [], ["scanner not available (sf-mods-index/scanner or tools/sfscan): not scanned"]
+        return [], ["scanner not available (sf-mod-manager/index/scanner or tools/sfscan): not scanned"]
     folder = os.path.join(MODS, mod_id)
     allow = None
     if mod_id == "core" and os.path.exists(os.path.join(folder, "scan_allow.json")):
@@ -1368,12 +1368,12 @@ def cmd_status(_args):
 # ---------------------------------------------------------------------------
 
 def scanner_source(name):
-    """Bytes of sf-mods-index/scanner/<name> as committed (HEAD), or the file
+    """Bytes of sf-mod-manager/index/scanner/<name> as committed (HEAD), or the file
     itself when the index isn't a git repo. Committed, so another person's
     unfinished edits in the index never get vendored."""
     rel = "scanner/" + name
     if git_out(INDEX_REPO, "rev-parse", "--is-inside-work-tree") == "true":
-        p = subprocess.run(["git", "-C", INDEX_REPO, "show", "HEAD:" + rel], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p = subprocess.run(["git", "-C", INDEX_REPO, "show", "HEAD:./" + rel], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if p.returncode == 0:
             return p.stdout
         return None
@@ -1397,7 +1397,7 @@ def vendored_hashes():
 
 
 def cmd_vendor_scanner(args):
-    """vendor-scanner [--check]: copy sf-mods-index/scanner (sfscan.py, rules.json,
+    """vendor-scanner [--check]: copy sf-mod-manager/index/scanner (sfscan.py, rules.json,
     as committed) into tools/sfscan with VENDORED.txt (source commit, sha256s).
     --check: only say whether the vendored copy matches the source."""
     src = {}
@@ -1413,8 +1413,8 @@ def cmd_vendor_scanner(args):
         for f, h in hashes.items())
     if "--check" in args:
         if not same:
-            die("tools/sfscan differs from sf-mods-index/scanner at %s: run `sfmod vendor-scanner`" % commit[:12])
-        print("tools/sfscan matches sf-mods-index/scanner (%s)." % commit[:12])
+            die("tools/sfscan differs from sf-mod-manager/index/scanner at %s: run `sfmod vendor-scanner`" % commit[:12])
+        print("tools/sfscan matches sf-mod-manager/index/scanner (%s)." % commit[:12])
         return
     dirty = git_out(INDEX_REPO, "status", "--porcelain", "--", "scanner")
     for f, data in src.items():
@@ -1422,14 +1422,14 @@ def cmd_vendor_scanner(args):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         with open(dest, "wb") as fh:
             fh.write(data)
-    lines = ["Vendored by `sfmod vendor-scanner`. Don't edit here: change sf-mods-index/scanner,",
+    lines = ["Vendored by `sfmod vendor-scanner`. Don't edit here: change sf-mod-manager/index/scanner,",
              "commit it there, then run `sfmod vendor-scanner` again.",
-             "source: sf-mods-index/scanner", "commit: %s" % commit]
+             "source: sf-mod-manager/index/scanner", "commit: %s" % commit]
     lines += ["%s sha256 %s" % (f, hashes[f]) for f in SCANNER_FILES]
     write(os.path.join(VENDORED_SCANNER, "VENDORED.txt"), "\n".join(lines) + "\n")
     print("Vendored the scanner into tools/sfscan/ from commit %s" % commit[:12])
     if dirty:
-        print("  (sf-mods-index/scanner has uncommitted changes; those were NOT vendored)")
+        print("  (sf-mod-manager/index/scanner has uncommitted changes; those were NOT vendored)")
 
 
 # ---------------------------------------------------------------------------

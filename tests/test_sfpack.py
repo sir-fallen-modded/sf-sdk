@@ -383,9 +383,9 @@ class SameListsEverywhere(unittest.TestCase):
         self.assertEqual(sorted(gd_list(p, "PACK_EXT")), self.exts())
         self.assertEqual(gd_list(p, "PACK_META_FILES"), list(P.META_FILES))
 
-    @unittest.skipUnless(os.path.isfile(os.path.join(WORKSPACE, "sf-mods-index", "scanner", "rules.json")), "no scanner")
+    @unittest.skipUnless(os.path.isfile(os.path.join(WORKSPACE, "sf-mod-manager", "index", "scanner", "rules.json")), "no scanner")
     def test_scanner_rules(self):
-        rules = json.loads(readtext(os.path.join(WORKSPACE, "sf-mods-index", "scanner", "rules.json")))
+        rules = json.loads(readtext(os.path.join(WORKSPACE, "sf-mod-manager", "index", "scanner", "rules.json")))
         r = rules["rules"]["pack.file"]
         self.assertEqual(sorted(r["mod_folder_files"]), sorted(P.META_FILES))
         self.assertEqual(sorted(e.lstrip(".") for e in r["pack_extensions"]), self.exts())
