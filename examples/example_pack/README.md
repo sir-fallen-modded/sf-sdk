@@ -3,8 +3,8 @@
 A tiny resource pack for Sir Fallen. It shows how packs work, and it is a
 quick way to check that packs load.
 
-A pack for the [Sir Fallen Mod Manager](../../sf-mod-manager/README.md).
-Repo: `https://github.com/<org>/example_pack` (TODO: org name).
+It isn't in the mod list: it is an example to copy when you make your own
+pack (the SDK's tests also use it to check that packs build).
 
 ## What it changes
 
@@ -18,7 +18,7 @@ this repo.
 ## How it is made
 
 ```
-mods/example_pack/
+examples/example_pack/
   manifest.json        "type": "pack"
   pack/                files at the game's own paths
     assets/art/items/spring2.png
@@ -29,9 +29,9 @@ mods/example_pack/
 ```
 
 Remake the pictures: `python3 art/make_art.py` (from this folder).
-Build the zip: `.\sfmod.ps1 pack example_pack` in `sf-sdk`.
+Build the zip: `.\sfmod.ps1 pack examples/example_pack` in `sf-sdk`.
 
-Make your own pack: [sf-sdk/docs/MAKING_A_PACK.md](../../sf-sdk/docs/MAKING_A_PACK.md).
+Make your own pack: [docs/MAKING_A_PACK.md](../../docs/MAKING_A_PACK.md).
 
 ## Licence
 

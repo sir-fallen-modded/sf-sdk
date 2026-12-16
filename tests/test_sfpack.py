@@ -391,11 +391,11 @@ class SameListsEverywhere(unittest.TestCase):
         self.assertEqual(sorted(e.lstrip(".") for e in r["pack_extensions"]), self.exts())
 
 
-EXAMPLE = os.path.join(WORKSPACE, "mods", "example_pack")
+EXAMPLE = os.path.join(SDK, "examples", "example_pack")
 DECOMP = os.path.join(os.path.dirname(WORKSPACE), "SIR FALLEN DECEMBER DECOMP")
 
 
-@unittest.skipUnless(os.path.isfile(os.path.join(EXAMPLE, "manifest.json")), "no mods/example_pack")
+@unittest.skipUnless(os.path.isfile(os.path.join(EXAMPLE, "manifest.json")), "no examples/example_pack")
 class ExamplePack(unittest.TestCase):
     def test_example_pack_checks(self):
         vanilla = DECOMP if os.path.isdir(DECOMP) else os.path.join(EXAMPLE, "no-decompile")

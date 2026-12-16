@@ -417,18 +417,22 @@ def _sfmod():
 
 
 def cmd_pack(args):
-    """pack <id> [<id> ...]: check a pack repo (SPEC 7.2/7.6), then zip it into dist/."""
+    """pack <id or folder> ...: check a pack repo (SPEC 7.2/7.6), then zip it into dist/.
+    A folder path works too, e.g. `sfmod pack examples/example_pack`."""
     S = _sfmod()
     ids = [a for a in args if not a.startswith("--")]
     if not ids:
-        S.die("usage: sfmod pack <id> [<id> ...]")
+        S.die("usage: sfmod pack <id or folder> [...]")
     failed = False
     for mid in ids:
         folder = os.path.join(S.MODS, mid)
-        if not os.path.isfile(os.path.join(folder, "manifest.json")):
-            S.die("no pack %s (mods/%s/manifest.json)" % (mid, mid))
+        if os.path.isfile(os.path.join(mid, "manifest.json")):
+            folder = os.path.abspath(mid)
+            mid = os.path.basename(folder.rstrip("/\\"))
+        elif not os.path.isfile(os.path.join(folder, "manifest.json")):
+            S.die("no pack %s (mods/%s/manifest.json, or a folder with a manifest.json)" % (mid, mid))
         try:
-            out, info = build_pack(folder, S.game(), S.DIST, S.built_date(mid), S.guard_write,
+            out, info = build_pack(folder, S.game(), S.DIST, S.built_date_of(folder), S.guard_write,
                                    core_api=S.core_api(), extra_check=lambda i: S.scan_mod(i, 2))
         except PackError as e:
             print("%-18s problems:" % mid)

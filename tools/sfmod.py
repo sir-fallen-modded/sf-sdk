@@ -994,7 +994,12 @@ def cmd_order(args):
 
 def built_date(mod_id):
     """The mod repo's last commit date, so the same commit gives the same zip (SPEC 13.4)."""
-    d = git_out(os.path.join(MODS, mod_id), "log", "-1", "--format=%cs")
+    return built_date_of(os.path.join(MODS, mod_id))
+
+
+def built_date_of(folder):
+    """The last commit date of a folder (its own repo, or inside another one)."""
+    d = git_out(folder, "log", "-1", "--format=%cs", "--", ".")
     return d if re.match(r"^\d{4}-\d{2}-\d{2}$", d) else time.strftime("%Y-%m-%d")
 
 
