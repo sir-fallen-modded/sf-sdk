@@ -88,10 +88,10 @@ AGENT = os.environ.get("SF_AGENT") == "1" or os.environ.get("CLAUDECODE") == "1"
 LOCAL_SERVER = "http://127.0.0.1:8790"
 
 # --- the old Pi route: only with `--target pi` AND SF_ALLOW_PI=1 (never from an agent)
-# Switched off entirely until the public launch (Frogorian, 2026-12-13): from this
-# workspace it would upload a test-key index that friends' managers refuse.
-# LAUNCH_PLAN.md says when to set it to False.
-PI_PUBLISH_BLOCKED = True
+# Was switched off until the public launch (Frogorian, 2026-12-13; on since the
+# launch on 2026-12-16). Mod lists for the Pi are signed with the real key.
+# LAUNCH_PLAN.md step 5.
+PI_PUBLISH_BLOCKED = False
 PI = os.environ.get("SF_PI", "")  # user@address of the Pi; set it on the PC that publishes
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "HostKeyAlias=10.0.0.17"]
 PI_MODS_DIR = "sirfallen-levels/mods"
