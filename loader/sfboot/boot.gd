@@ -6,10 +6,13 @@ extends Node
 ## before any of the game's own. In _init, before any game script has run, it:
 ##
 ##   1. reads the launch file (a plain file read), then checks the game is using
-##      the modded save folder that file names (SirFallenModded, or
+##      the mods' data folder that file names as user:// (SirFallenModded, or
 ##      SirFallenModdedNext for the workspace build) and that no game autoload
 ##      has started yet. Otherwise it stops the game before anything can touch a
-##      save or Steam;
+##      save or Steam. The game's own save is the real one (%APPDATA%\SirFallen)
+##      when the launch file says "game_save": "SirFallen" (Mod API's
+##      SaveAndLoad link moves the save and settings paths there); an agent's
+##      test launch keeps it in user:// (SirFallenModdedAgent);
 ##   2. lists each mod zip before mounting it (no native libraries, no "..", a
 ##      resource pack only pictures, sounds and fonts), checks its sha256, mounts
 ##      it and reads its manifest (v1 manifests are read the v2 way);
@@ -22,8 +25,10 @@ extends Node
 ##   5. installs the LOWER links of every autoload chain (e.g. Core's Stats
 ##      link under a mod's), because the next step names autoloads;
 ##   6. puts the Steam gate in front of GlobalSteam (singletons/steam.gd): every
-##      method that writes to Steam (achievements, stats, leaderboard and ghost
-##      uploads, lobbies) is replaced by one that only logs the call. The gate is
+##      method that writes to Steam (leaderboard and ghost uploads, lobbies) is
+##      replaced by one that only logs the call. Achievements and stats
+##      (PROGRESS_METHODS) go through when the launch file allows them
+##      ("steam_progress") and no assisted mode (TAS, practice) is on this run. The gate is
 ##      generated from the live script's own method list, so it fits whatever
 ##      steam.gd the Steam build ships (its pack is encrypted; we can't read it).
 ##      Loading steam.gd compiles the top links of the autoloads it names
@@ -33,7 +38,7 @@ extends Node
 ##      the script's path (SPEC.md section 2), and reports drift and overlaps;
 ##   8. writes sf_report.json for the manager.
 ##
-## It never writes a save. Anything unsafe stops the game with a message box.
+## It never writes a save itself. Anything unsafe stops the game with a message box.
 
 const LOADER_VERSION := "1.0.0"
 const REPORT_FORMAT := 2
@@ -70,6 +75,13 @@ const REQUIRED_GATES := [
 const GATE_PATTERN := "(?i)(achiev|upload|submit|set_stat|setstat|store_?stat|file_?write|file_?share|attach|lobby|auto_online_connect|create_?leaderboard)"
 # Never gated: reads, and engine callbacks.
 const NEVER_GATE_PATTERN := "(?i)(^|_)(get|is|has)_|^(request|download|find|_init$|_ready$|_enter_tree$|_exit_tree$|_process$|_physics_process$|_notification$|_input$|_unhandled_input$)"
+# Achievements and stats: to Steam when the launch allows it ("steam_progress")
+# and the run isn't assisted (TAS, practice, teleport); otherwise only logged.
+const PROGRESS_METHODS := ["setAchievement", "steam_set_stat_int"]
+# The real save folder (in %APPDATA%) the launch file may name as "game_save".
+const GAME_SAVE_DIR := "SirFallen"
+## The agents' test folder: never the real save, never achievements.
+const AGENT_USER_DIR := "SirFallenModdedAgent"
 # Allowed, except for these first arguments: find_leaderboard() is find-OR-CREATE
 # on Steam, so a board named after a modded level would be created there.
 const ARG_GUARDS := {"find_leaderboard": "custom"}
@@ -94,6 +106,8 @@ var _ext_scripts := {}       # target path -> top link installed
 var _findings: Array = []    # overlap findings (SPEC 5.2)
 var _overlap_targets := {}
 var _want_user_dir := V1_USER_DIR
+var _game_save := ""            # "" (saves stay in user://) or GAME_SAVE_DIR
+var _steam_progress := false    # achievements and stats may reach Steam
 
 
 func _init() -> void:
@@ -195,6 +209,21 @@ func blocked(method: String, args: Array) -> void:
 
 # SFCore calls this once the game's own autoloads (and Steam) are up, and again
 # when a mod registers a hook later: its registrations and warnings.
+# The real save folder (absolute), or "" when the game's save stays in user://.
+func game_save_dir() -> String:
+	if _game_save == "":
+		return ""
+	return OS.get_data_dir().path_join(_game_save)
+
+
+# The gate asks this before an achievement or stat reaches Steam.
+func steam_progress_allowed() -> bool:
+	if not _steam_progress:
+		return false
+	var api = Engine.get_main_loop().root.get_node_or_null("SFCore") if Engine.get_main_loop() is SceneTree else null
+	return api != null and api.has_method("run_assisted") and not api.run_assisted()
+
+
 func mod_ready(info: Dictionary) -> void:
 	report["after_startup"] = info
 	var regs = info.get("registrations")
@@ -240,6 +269,8 @@ func _read_launch() -> bool:
 		edition = str(data.get("edition", "next"))
 		server_url = str(data.get("server", ""))
 		_want_user_dir = str(data.get("user_dir", ""))
+		_game_save = str(data.get("game_save", ""))
+		_steam_progress = data.get("steam_progress", false) == true
 	else:
 		edition = "live"
 		server_url = ""
@@ -249,6 +280,15 @@ func _read_launch() -> bool:
 	if not USER_DIRS.has(_want_user_dir):
 		_fail("The launch file asks for the save folder \"%s\", which isn't a modded one. Stopping before the game touches any save." % _want_user_dir)
 		return false
+	if _game_save != "" and _game_save != GAME_SAVE_DIR:
+		_fail("The launch file names \"%s\" as the game's save folder; only %s is allowed. Stopping before the game touches any save." % [_game_save, GAME_SAVE_DIR])
+		return false
+	# An agent's test launch never uses the real save or reaches achievements.
+	if _want_user_dir == AGENT_USER_DIR:
+		_game_save = ""
+		_steam_progress = false
+	report["game_save"] = _game_save
+	report["steam_progress"] = _steam_progress
 	configs = data.get("configs", {}) if data.get("configs", {}) is Dictionary else {}
 	return true
 
@@ -574,6 +614,7 @@ func _install_gate() -> bool:
 
 	var all_names := []
 	var gated := []
+	var progress := []
 	var guarded := []
 	var skipped_static := []
 	var seen := {}
@@ -603,16 +644,21 @@ func _install_gate() -> bool:
 			continue
 		if never_re.search(mname) != null or gate_re.search(mname) == null:
 			continue
+		if PROGRESS_METHODS.has(mname):
+			src += _gate_func(m, "", true)
+			progress.append(mname)
+			continue
 		src += _gate_func(m, "")
 		gated.append(mname)
 	report["steam_methods"] = all_names
 	report["gated"] = gated
+	report["gated_progress"] = progress
 	report["guarded"] = guarded
 	report["gate_skipped_static"] = skipped_static
 	report["gate_delegated_to_core"] = delegated
 	var missing := []
 	for n in REQUIRED_GATES:
-		if not gated.has(n) and not delegated.has(n):
+		if not gated.has(n) and not progress.has(n) and not delegated.has(n):
 			missing.append(n)
 	if not missing.is_empty():
 		report["gate_source"] = src
@@ -634,7 +680,7 @@ func _install_gate() -> bool:
 	return true
 
 
-func _gate_func(m: Dictionary, guard_prefix: String) -> String:
+func _gate_func(m: Dictionary, guard_prefix: String, progress := false) -> String:
 	var args: Array = m.get("args", [])
 	var defaults: Array = m.get("default_args", [])
 	var first_default := args.size() - defaults.size()
@@ -658,6 +704,11 @@ func _gate_func(m: Dictionary, guard_prefix: String) -> String:
 		head += " -> " + ret_t
 	var block := "\tEngine.get_meta(\"sfboot\").blocked(\"%s\", [%s])\n" % [m["name"], ", ".join(names)]
 	block += "\treturn\n" if is_void else "\treturn %s\n" % _default_literal(ret)
+	if progress:
+		# achievements and stats: through when allowed, else logged like the rest
+		var pbody := "\tif Engine.get_meta(\"sfboot\").steam_progress_allowed():\n"
+		pbody += ("\t\tsuper(%s)\n\t\treturn\n" if is_void else "\t\treturn super(%s)\n") % ", ".join(names)
+		return head + ":\n" + pbody + block + "\n"
 	if guard_prefix == "":
 		return head + ":\n" + block + "\n"
 	var body := "\tif str(p0).begins_with(\"%s\"):\n" % guard_prefix

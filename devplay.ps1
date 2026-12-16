@@ -8,15 +8,19 @@
 # would (override.cfg, sf_launch.json, sfboot\*.gd, mods\*.zip), copies the
 # Steam game's exe + DLLs into it (the Steam folder is only read), and starts it.
 #
-# This is the public workspace: it only ever runs the NEXT edition. The modded
-# game saves in %APPDATA%\SirFallenModdedNext; on first use that is made from a
-# copy of your Steam save. It refuses to run if devprep wrote anything else, so
-# it can never seed or touch the friends-test %APPDATA%\SirFallenModded.
-# Your Steam save is never written.
+# This is the public workspace: it only ever runs the NEXT edition. Mods' files
+# (levels, TAS movies, mod settings, logs) go in %APPDATA%\SirFallenModdedNext
+# (the game's user://); the game's own save is your REAL one, %APPDATA%\SirFallen,
+# like with the manager: progress and achievements count, leaderboards are off.
+# Before it starts, your save is backed up the way the Next manager does it
+# (%LOCALAPPDATA%\SirFallenModsNext\save_backups: its Settings > Save backups
+# lists them and restores them). The friends-test %APPDATA%\SirFallenModded is
+# checked to be untouched.
 #
-# Run by an agent (Claude Code sets CLAUDECODE=1), it uses the agent's own save,
-# %APPDATA%\SirFallenModdedAgent (fresh, not seeded), and SirFallenModdedNext
-# (Frogorian's) is checked to be untouched like the others.
+# Run by an agent (Claude Code sets CLAUDECODE=1), everything stays in the
+# agent's own test folder, %APPDATA%\SirFallenModdedAgent (a fresh save, no
+# achievements), and SirFallen, SirFallenModded and SirFallenModdedNext are all
+# checked to be untouched.
 
 param([switch]$Report, [switch]$NoBuild, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Mods)
 
@@ -28,9 +32,9 @@ $agent = $env:CLAUDECODE -eq '1' -or $env:SF_AGENT -eq '1'
 $nextDir = if ($agent) { 'SirFallenModdedAgent' } else { 'SirFallenModdedNext' }
 
 $save = Join-Path $env:APPDATA 'SirFallen'
-# The saves that must never change: the Steam save and the friends-test modded
-# save, and for an agent also Frogorian's own test save.
-$guardedNames = @('SirFallen', 'SirFallenModded') + $(if ($agent) { @('SirFallenModdedNext') } else { @() })
+# The folders that must never change: the friends-test modded folder, and for
+# an agent also your real save and your Next mods' folder.
+$guardedNames = if ($agent) { @('SirFallen', 'SirFallenModded', 'SirFallenModdedNext') } else { @('SirFallenModded') }
 $guarded = @($guardedNames | ForEach-Object { Join-Path $env:APPDATA $_ })
 $guardLabel = 'Saves untouched (' + ($guardedNames -join ', ') + ')'
 $hashFile = Join-Path $dev 'steam_save_hashes.json'
@@ -97,15 +101,35 @@ Get-ChildItem $game -File | Where-Object { $_.Extension -in '.exe', '.dll' } | F
     if (-not (Test-Path $dst) -or (Get-FileHash $dst).Hash -ne (Get-FileHash $_.FullName).Hash) { Copy-Item $_.FullName $dst -Force }
 }
 
-# The modded save: made once from a copy of the Steam save.
-$modSave = Join-Path $env:APPDATA $nextDir
-$hasAccount = (Test-Path $modSave) -and (Get-ChildItem $modSave -Directory | Where-Object { $_.Name -match '^\d+$' })
-# An agent's save is never seeded: it starts as a fresh profile.
-if (-not $agent -and -not $hasAccount -and (Test-Path $save)) {
-    New-Item -ItemType Directory -Force $modSave | Out-Null
-    Get-ChildItem $save -Directory | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { Copy-Item $_.FullName (Join-Path $modSave $_.Name) -Recurse }
-    if ((Test-Path "$save\settings.cfg") -and -not (Test-Path "$modSave\settings.cfg")) { Copy-Item "$save\settings.cfg" $modSave }
-    Write-Host "Made the modded save from a copy of your Steam save: $modSave"
+# Your real save, backed up like the Next manager does (same folder, same
+# backup.json): its account folders, custom_player_texture and settings.cfg.
+# The last 20 are kept, and the very first one for good. Never for an agent.
+if (-not $agent -and (Test-Path $save)) {
+    $parts = @(Get-ChildItem $save | Where-Object { ($_.PSIsContainer -and ($_.Name -match '^\d+$' -or $_.Name -eq 'custom_player_texture')) -or (-not $_.PSIsContainer -and $_.Name -eq 'settings.cfg') })
+    $accounts = @($parts | Where-Object { $_.PSIsContainer -and $_.Name -match '^\d+$' } | ForEach-Object { $_.Name })
+    if ($accounts.Count -gt 0) {
+        $root = Join-Path $env:LOCALAPPDATA 'SirFallenModsNext\save_backups'
+        function Get-Backups {
+            @(Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                $info = Join-Path $_.FullName 'backup.json'
+                if (Test-Path $info) {
+                    $j = Get-Content $info -Raw | ConvertFrom-Json
+                    if ($j.save -eq 'SirFallen') { [pscustomobject]@{ Name = $_.Name; Path = $_.FullName; First = [bool]$j.first } }
+                }
+            })
+        }
+        $first = (Get-Backups).Count -eq 0
+        $name = Get-Date -Format 'yyyyMMdd_HHmmss'
+        $dest = Join-Path $root $name
+        for ($i = 2; Test-Path $dest; $i++) { $dest = Join-Path $root "$name-$i" }
+        New-Item -ItemType Directory -Force $dest | Out-Null
+        foreach ($p in $parts) { Copy-Item $p.FullName (Join-Path $dest $p.Name) -Recurse }
+        $info = [ordered]@{ save = 'SirFallen'; made = (Get-Date).ToUniversalTime().ToString('o'); reason = 'launch'; first = $first; accounts = $accounts }
+        # UTF-8 without a byte-order mark (the manager reads it with JSON.parse)
+        [IO.File]::WriteAllText((Join-Path $dest 'backup.json'), ($info | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+        Get-Backups | Where-Object { -not $_.First } | Sort-Object Name -Descending | Select-Object -Skip 20 | ForEach-Object { Remove-Item $_.Path -Recurse -Force }
+        Write-Host "Backed up your save: $dest"
+    }
 }
 
 (Get-SaveHashes) | ConvertTo-Json | Set-Content $hashFile -Encoding UTF8

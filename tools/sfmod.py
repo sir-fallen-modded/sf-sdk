@@ -1553,12 +1553,17 @@ def cmd_devprep(args):
     write(os.path.join(DEVPLAY, "override.cfg"), cfg)
     save_json(os.path.join(DEVPLAY, "sf_launch.json"), {
         "format": 2, "profile": profile, "edition": EDITION, "user_dir": user_dir(), "game_build": "",
+        # The game's own save: the player's real one (SirFallen), with
+        # achievements and stats; an agent's test launch keeps it in user://
+        # (SirFallenModdedAgent) and never reaches achievements.
+        "game_save": "" if AGENT else "SirFallen", "steam_progress": not AGENT,
         "server": LOCAL_SERVER if EDITION == "next" else PUBLIC_SERVER,
         "mods": entries, "configs": {}, "report": "", "planned_autoloads": planned})
     p = os.path.join(DEVPLAY, "sf_report.json")
     if os.path.exists(p):
         remove(p)
-    print("dist/devplay ready (%s edition, %s): %s" % (EDITION, user_dir(), ", ".join("%s %s" % (e["id"], e["version"]) for e in entries)))
+    print("dist/devplay ready (%s edition, mods' folder %s, game save %s): %s" % (
+        EDITION, user_dir(), "kept there (agent test)" if AGENT else "the real one (SirFallen)", ", ".join("%s %s" % (e["id"], e["version"]) for e in entries)))
 
 
 def cmd_devreport(_args):
@@ -1573,10 +1578,13 @@ def cmd_devreport(_args):
     if r.get("fail"):
         print("    " + r["fail"].replace("\n", "\n    "))
     print("%-44s %s" % ("Loader ran first", ok(r.get("boot_first"))))
-    print("%-44s %s  %s" % ("Modded save folder (%s)" % want_dir, ok(str(r.get("user_dir", "")).replace("\\", "/").endswith("/" + want_dir)), r.get("user_dir")))
+    print("%-44s %s  %s" % ("Mods' folder, user:// (%s)" % want_dir, ok(str(r.get("user_dir", "")).replace("\\", "/").endswith("/" + want_dir)), r.get("user_dir")))
     print("%-44s %s  %s" % ("Mods mounted", ok(len(r.get("mods", [])) == len(launch.get("mods", []))),
                             ", ".join("%s %s" % (m["id"], m["version"]) for m in r.get("mods", []))))
     print("%-44s %s  %d methods" % ("Steam gate installed", ok(r.get("gate_took_over_path")), len(r.get("gated", []))))
+    print("%-44s %s  %s" % ("Game save", ok(r.get("game_save", "") == launch.get("game_save", "")),
+                            r.get("game_save") or "in the mods' folder (test save)"))
+    print("%-44s %s" % ("Achievements and stats reach Steam", "yes" if r.get("steam_progress") else "no (logged only)"))
     print("%-44s %s  %d" % ("Extensions installed", ok(not r.get("extension_failures")), len(r.get("extensions", []))))
     for f in r.get("extension_failures", []):
         print("    - %s %s: %s" % (f["mod"], f["script"], f["why"]))

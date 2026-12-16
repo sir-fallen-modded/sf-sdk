@@ -31,7 +31,8 @@
     "menus/pause_menu.gd",
     "menus/settings_menu.gd",
     "items/book.gd",
-    "menus/settings_page.gd"
+    "menus/settings_page.gd",
+    "save_and_load/save_and_load.gd"
   ],
   "order": [
     "levels/level_base.gd",
@@ -50,7 +51,8 @@
     "singletons/utils.gd": "Utils",
     "singletons/stats.gd": "Stats",
     "singletons/comms.gd": "Comms",
-    "singletons/dev_console.gd": "DevConsole"
+    "singletons/dev_console.gd": "DevConsole",
+    "save_and_load/save_and_load.gd": "SaveAndLoad"
   },
   "class_refs": {
     "TASInputRecord": "res://sfmods/core/tas_actions.gd"
@@ -106,7 +108,8 @@
       "drop": [
         "var:new_save_data",
         "func:return_new_save_data"
-      ]
+      ],
+      "append": "# Core: the custom armour picture is the player's, in the real save folder\n# (SFCore.game_save_dir()) when the launch plays on the real save.\nfunc check_custom_texture():\n\tvar real: String = SFCore.game_save_dir()\n\tif real == \"\":\n\t\treturn super()\n\tsave_data[\"armors\"][\"custom\"] = false\n\tvar folder: = real.path_join(\"custom_player_texture\")\n\tvar path: = folder.path_join(\"custom_player_texture.png\")\n\tif not DirAccess.dir_exists_absolute(folder):\n\t\tDirAccess.make_dir_recursive_absolute(folder)\n\t\treturn false\n\tif not FileAccess.file_exists(path):\n\t\treturn false\n\tvar custom_image = Image.load_from_file(path)\n\tvar custom_texture = ImageTexture.create_from_image(custom_image)\n\tvar custom_armor = preload(\"res://cosmetic_resources/armor/custom_armor.tres\")\n\tcustom_armor.armor_texture = custom_texture\n\tsave_data[\"armors\"][\"custom\"] = true\n\treturn true"
     },
     "singletons/dev_console.gd": {
       "drop": [
@@ -460,6 +463,16 @@
     },
     "menus/settings_page.gd": {
       "append": "# Core: rows a mod adds to this page with SFCore.add_settings(page_id, owner, specs).\n# The game's rows read and write Utils; a mod's rows read and write the mod's own\n# object (spec[\"owner\"]), which saves them itself.\nfunc _specs() -> Array:\n\tvar s: Array = super()\n\ts.append_array(SFCore.settings_rows(page_id))\n\treturn s\n\nfunc _build_row(grid: GridContainer, spec: Dictionary) -> Control:\n\tvar obj = spec.get(\"owner\")\n\tif obj == null:\n\t\treturn super(grid, spec)\n\t# The game's label, then the control with the owner's value.\n\tvar label: = Label.new()\n\tlabel.text = str(spec[\"label\"])\n\tlabel.custom_minimum_size = Vector2(LABEL_W, 0)\n\tlabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT\n\tlabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n\tlabel.size_flags_horizontal = Control.SIZE_FILL\n\tlabel.add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\tlabel.add_theme_color_override(\"font_outline_color\", Color.BLACK)\n\tlabel.add_theme_constant_override(\"outline_size\", 5)\n\tgrid.add_child(label)\n\tvar key: String = str(spec[\"key\"])\n\tmatch str(spec[\"type\"]):\n\t\t\"toggle\":\n\t\t\tvar cb: = CheckButton.new()\n\t\t\tcb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER\n\t\t\tcb.button_pressed = bool(obj.get(key))\n\t\t\tcb.toggled.connect(func(v): _apply(key, v))\n\t\t\tgrid.add_child(cb)\n\t\t\treturn cb\n\t\t\"option\":\n\t\t\tvar ob: = OptionButton.new()\n\t\t\tob.size_flags_horizontal = Control.SIZE_SHRINK_CENTER\n\t\t\tob.alignment = HORIZONTAL_ALIGNMENT_CENTER\n\t\t\t# The menu theme's 72 px is far bigger than the rows' labels: a mod's\n\t\t\t# dropdown (and its list) uses their size.\n\t\t\tob.add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\t\t\tob.get_popup().add_theme_font_size_override(\"font_size\", LABEL_FONT)\n\t\t\tfor it in spec[\"items\"]:\n\t\t\t\tob.add_item(str(it))\n\t\t\tob.selected = int(obj.get(key))\n\t\t\tob.item_selected.connect(func(idx): _apply(key, idx))\n\t\t\tgrid.add_child(ob)\n\t\t\treturn ob\n\treturn null\n\nfunc _apply(key: String, value) -> void :\n\tvar obj = SFCore.settings_owner(key)\n\tif obj == null:\n\t\tsuper(key, value)\n\t\treturn\n\tobj.set(key, value)\n\tif obj.has_method(\"settings_changed\"):\n\t\tobj.settings_changed()\n"
+    },
+    "save_and_load/save_and_load.gd": {
+      "append": "# Core: user:// is the mods' data folder (SirFallenModded). The game's own save\n# and settings are the player's real ones in %APPDATA%\\SirFallen when the launch\n# plays on the real save (SFCore.game_save_dir(); \"\" for an agent's test launch,\n# which keeps them in user://).\nfunc _ready():\n\tsuper()\n\tvar real: String = SFCore.game_save_dir()\n\tif real == \"\":\n\t\treturn\n\tvar id: = str(GlobalSteam.logged_in_id)\n\tvar extra: = real.path_join(id).path_join(\"additional_resources\")\n\tDirAccess.make_dir_recursive_absolute(extra)\n\tSAVE_SETTINGS_PATH = real.path_join(\"settings.cfg\")\n\tSAVE_DATA_PATH = real.path_join(id).path_join(\"dev_game_save_data.dat\" if dev_mode == true else \"game_save_data.dat\")\n\tBACKUP_SAVE_DATA_PATH = extra.path_join(\"dev_\" if dev_mode == true else \"save_\")\n\n# Core: no progress is saved during an assisted run (TAS, practice, teleport,\n# dev mode); SFCore undoes what it changed when the level is left.\nfunc update_save_data():\n\tif not SFCore.progress_saves_allowed():\n\t\treturn\n\tawait super()",
+      "drop": [
+        "func:update_save_data",
+        "func:load_data"
+      ]
+    },
+    "menus/neverknow_splash.gd": {
+      "append": "# Core: the demo's save (for the demo achievement) is read from the real save\n# folder when the launch plays on the real save (SFCore.game_save_dir()).\nfunc load_data_from_file():\n\tvar real: String = SFCore.game_save_dir()\n\tif real == \"\":\n\t\treturn super()\n\tvar path: = real.path_join(str(GlobalSteam.logged_in_id)).path_join(\"save_data.dat\")\n\tif not FileAccess.file_exists(path):\n\t\treturn false\n\tvar file = FileAccess.open(path, FileAccess.READ)\n\tvar demo_data = file.get_var()\n\tfile.close()\n\treturn demo_data if demo_data else false"
     }
   }
 }
