@@ -55,8 +55,8 @@ game's, each script's functions and parent, and which pictures, sounds and
 fonts a pack may replace. They read that from `game_api/game_api.json`, which
 is in this repo. You don't need the game's code.
 
-Frogorian also has the decompiled game (`SF_VANILLA`, outside the workspace). When
-it is there, sfmod reads it instead; the answers are the same (a unit test
+When a decompiled game (`SF_VANILLA`, outside the workspace) is there, sfmod 
+reads it instead; the answers are the same (a unit test
 checks every mod both ways). `SF_GAME=api` or `SF_GAME=decompile` picks one.
 `convert` and `sync` need the decompile plus `SF_BASE` and `SF_FORK`. Those
 folders are only ever read. See SPEC section 13.1 for every path.
@@ -89,9 +89,6 @@ After a game update: decompile again, run `game-api`, commit the new file.
 .\sfmod.ps1 devreport              # print the loader's last report
 .\sfmod.ps1 status                 # what's built, what's in the local index
 .\sfmod.ps1 vendor-scanner [--check]  # copy the mod index (sf-mod-manager/index)\scanner (as committed) into tools\sfscan
-.\sfmod.ps1 game-api [--check]     # Frogorian only: game_api\game_api.json from the decompile
-.\sfmod.ps1 convert                # Frogorian only: fork scripts -> Mod API's links
-.\sfmod.ps1 sync [mod]             # Frogorian only: fork files -> the mods (sync.json)
 ```
 
 `publish` and `publish-manager` only reach the real server with
