@@ -207,3 +207,19 @@ Left as they are:
 - **v1 warning twice:** only in the raw report; the manager shows it once.
 - **Renaming on a new server:** needs the old name there; a server-side change
   for later.
+
+## Eighth round: after the 2026-12-15 restructure (agent, test folder)
+
+Mod API, Level Editor, Practice, TAS, Uncapped FPS through devplay with the
+agents' folder. "Saves untouched (SirFallen, SirFallenModded,
+SirFallenModdedNext)" passed (636 files).
+
+| Check | Result |
+|---|---|
+| Rename | PASS: report `mods` modapi, level_editor, practice, tas, uncapped_fps; registrations as before. |
+| Agent launch stays off the real save | PASS: `user_dir` SirFallenModdedAgent, `game_save` "", `steam_progress` false. |
+| Gate | PASS: took over the path; `gated_progress` setAchievement, steam_set_stat_int (logged only in an agent launch). |
+| Mod API's SaveAndLoad link | PASS: chain `modapi` on save_and_load.gd, no extension failures; 30 game scripts extended; no script errors in godot.log. |
+
+Not checkable by an agent (the real save): TEST_PLAN 2.5 and 3.6 backups /
+restore are Frogorian's.
