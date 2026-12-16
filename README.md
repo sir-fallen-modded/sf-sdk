@@ -28,7 +28,6 @@ game_api/game_api.json    the game's file list, script signatures and pack files
 tools/convert_rules.json  which game scripts Core extends, plus hand edits
 tools/resolved/           hand merges for `sfmod convert`
 tools/sfscan/             the mod scanner, vendored from sf-mods-index (VENDORED.txt: commit, sha256s)
-tools/gen_unlocks.py      regenerates Unlock Everything's list (--check: only compare)
 sfmod.ps1                 runs sfmod.py in WSL from Windows
 devplay.ps1               starts the Steam game with some mods, without the manager (next edition only)
 tests/                    unit tests (load order vectors, manifests, overlap report)

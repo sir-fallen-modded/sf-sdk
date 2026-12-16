@@ -49,7 +49,7 @@ class Vendored(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("sfscan_vendored_test", os.path.join(VENDORED, "sfscan.py"))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        core = os.path.join(WORKSPACE, "mods", "unlock_everything")
+        core = os.path.join(WORKSPACE, "mods", "practice")
         if os.path.isdir(core):
             r = mod.scan_path(core)
             self.assertIn("findings", r)

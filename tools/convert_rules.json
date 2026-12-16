@@ -327,7 +327,7 @@
         {
           "in": "func:_ready",
           "find": "\treset_unlocked = true\n",
-          "with": "\t# Core: the game's rule. Unlock Everything adds its own link that unlocks it.\n\treset_unlocked = stats.calc_total_reunions() > 0\n"
+          "with": "\t# Core: the game's rule (unlocked after a reunion).\n\treset_unlocked = stats.calc_total_reunions() > 0\n"
         }
       ]
     },
@@ -336,7 +336,7 @@
         {
           "in": "func:_ready",
           "find": "\treset_unlocked = true\n",
-          "with": "\t# Core: the game's rule. Unlock Everything adds its own link that unlocks it.\n\treset_unlocked = stats.calc_total_reunions() > 0\n"
+          "with": "\t# Core: the game's rule (unlocked after a reunion).\n\treset_unlocked = stats.calc_total_reunions() > 0\n"
         }
       ]
     },
