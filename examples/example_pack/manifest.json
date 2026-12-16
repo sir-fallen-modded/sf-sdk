@@ -1,0 +1,19 @@
+{
+  "manifest": 2,
+  "id": "example_pack",
+  "name": "Example Pack",
+  "version": "1.0.0",
+  "type": "pack",
+  "description": "An example resource pack: a teal and pink spring and a purple checkpoint flag. Shows how packs work; turn it on to check that packs load.",
+  "authors": [
+    "Frogorian"
+  ],
+  "licence": "MIT",
+  "source": "https://github.com/sir-fallen-mods/example_pack",
+  "sf_api": 2,
+  "game_builds": [],
+  "conflicts": [],
+  "pack": {
+    "preview": "preview.png"
+  }
+}
