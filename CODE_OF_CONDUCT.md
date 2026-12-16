@@ -19,7 +19,7 @@ discussions and chat.
 - Sharing someone's private information without their clear permission.
 - Trolling, spam, or deliberately derailing a discussion.
 - Uploading malware or trying to get round review (see
-  [MOD_RULES.md](../sf-mods-index/MOD_RULES.md)).
+  [MOD_RULES.md](../sf-mod-manager/index/MOD_RULES.md)).
 
 ## Reporting
 

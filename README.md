@@ -11,8 +11,8 @@ Mods are not in this repo. Each mod is its own repo in `../mods/<id>`
 - How it works: [DESIGN.md](DESIGN.md). Shared formats: `SPEC.md` in the
   workspace (sections 1 to 7 for mod authors).
 - What to test in the game: [TEST_PLAN.md](TEST_PLAN.md).
-- Rules every mod follows: [MOD_RULES.md](../sf-mods-index/MOD_RULES.md)
-  (TODO: link to `https://github.com/<org>/sf-mods-index` once it exists).
+- Rules every mod follows: [MOD_RULES.md](../sf-mod-manager/index/MOD_RULES.md)
+  (TODO: link to `https://github.com/<org>/sf-mod-manager/tree/main/index` once it exists).
 - How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
   [Code of conduct](CODE_OF_CONDUCT.md). [Security](SECURITY.md).
 
@@ -27,7 +27,7 @@ tools/gameapi.py          what sfmod knows about the game: the decompile or game
 game_api/game_api.json    the game's file list, script signatures and pack files (no code)
 tools/convert_rules.json  which game scripts Mod API extends, plus hand edits
 tools/resolved/           hand merges for `sfmod convert`
-tools/sfscan/             the mod scanner, vendored from sf-mods-index (VENDORED.txt: commit, sha256s)
+tools/sfscan/             the mod scanner, vendored from the mod index (sf-mod-manager/index) (VENDORED.txt: commit, sha256s)
 sfmod.ps1                 runs sfmod.py in WSL from Windows
 devplay.ps1               starts the Steam game with some mods, without the manager (next edition only)
 tests/                    unit tests (load order vectors, manifests, overlap report)
@@ -45,7 +45,7 @@ It expects this layout:
 ```
 <workspace>/
   sf-sdk/            this repo
-  sf-mods-index/     for the scanner (or set SF_INDEX_REPO)
+  sf-mod-manager/index/     for the scanner (or set SF_INDEX_REPO)
   sf-mod-manager/    for publish-manager (or SF_MANAGER)
   mods/<id>/         one repo per mod (or SF_MODS)
 ```
@@ -88,7 +88,7 @@ After a game update: decompile again, run `game-api`, commit the new file.
 .\sfmod.ps1 devprep [mods]         # dist\devplay\: what the manager would write for a launch
 .\sfmod.ps1 devreport              # print the loader's last report
 .\sfmod.ps1 status                 # what's built, what's in the local index
-.\sfmod.ps1 vendor-scanner [--check]  # copy sf-mods-index\scanner (as committed) into tools\sfscan
+.\sfmod.ps1 vendor-scanner [--check]  # copy the mod index (sf-mod-manager/index)\scanner (as committed) into tools\sfscan
 .\sfmod.ps1 game-api [--check]     # Frogorian only: game_api\game_api.json from the decompile
 .\sfmod.ps1 convert                # Frogorian only: fork scripts -> Mod API's links
 .\sfmod.ps1 sync [mod]             # Frogorian only: fork files -> the mods (sync.json)
@@ -113,7 +113,7 @@ python3 -m unittest discover -s tests
 - Loader and Mod API: rewritten for chains and the SF API (sf_api 2). Not yet run
   in the game. See [TEST_PLAN.md](TEST_PLAN.md).
 - Resource packs (`packs.gd`, `sfpack.py`): in progress.
-- `check` runs the scanner from `sf-mods-index/scanner` when that repo is next
+- `check` runs the scanner from `sf-mod-manager/index/scanner` when that repo is next
   door, otherwise the vendored copy in `tools/sfscan/`. After a scanner change
   is committed in the index, run `vendor-scanner` (a unit test fails until the
   copies match).

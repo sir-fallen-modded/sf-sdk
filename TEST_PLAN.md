@@ -1,12 +1,16 @@
 # Test plan: Sir Fallen public version (merged, Wave 3, 2026-12-12)
 
+**Since 2026-12-15 modded play uses your REAL save** (`%APPDATA%\SirFallen`):
+progress, unlocks and achievements count, leaderboards stay off. Section 2.5
+tests that. The manager backs the save up before every Launch.
+
 **Everything here is UNTESTED in the game.** Agents never start the game or
 Godot. Frogorian runs every step.
 
 This is the one plan. It merges:
 `sf-sdk/TEST_PLAN.md` (Wave 1, loader + Mod API), `sf-sdk/TEST_PLAN_packs.md`,
 `sf-mod-manager/TEST_PLAN_manager.md` and `mods/<id>/TEST_PLAN_<id>.md` for
-core, tas, practice, uncapped_fps, unlock_everything and level_editor. Those
+modapi (once core), tas, practice, uncapped_fps and level_editor. Those
 files stay, with a line at the top pointing here. The friends-test stages that
 used to be at the end of this file are in `..\sir-fallen-sdk\TEST_PLAN.md`
 (and in this file's git history).
@@ -57,12 +61,13 @@ In WSL, from `public/sf-sdk`:
 ```bash
 python3 tools/sfmod.py keygen        # only the first time: TEST keys in sf-sdk/keys
 python3 tools/sfmod.py check
-python3 tools/sfmod.py build all     # also builds the Example Pack
+python3 tools/sfmod.py build all
+python3 tools/sfmod.py pack examples/example_pack   # the Example Pack (for 1.8)
 python3 tools/sfmod.py index         # signs dist/ into ../_local_publish/mods (test key)
 python3 tools/sfmod.py publish       # copies the zips next to it (local, no network)
 python3 tests/fixtures/packs/make_test_packs.py   # test packs into dist/test_packs/
 ```
-- Pass: `check` says every mod `ok`; `index` prints `seq N` and the six mods;
+- Pass: `check` says every mod `ok`; `index` prints `seq N` and the four mods;
   `publish` says "Published locally".
 - Fails? Send the whole output.
 
@@ -86,10 +91,11 @@ npm run tauri dev
 ```
 Run `npm run sync-sdk` again after every `sfmod build modapi` or loader change.
 - [ ] The window title says **Sir Fallen Mod Manager (Next)**.
-- [ ] Settings > Modded save shows `...\SirFallenModdedNext`.
-- [ ] Mods lists Unlock Everything, Practice, Level Editor, TAS, Uncapped FPS
-      and the Example Pack from the local server. Mod API isn't listed (it's
-      built in). No "no mod-index key" banner.
+- [ ] Settings > Your save shows `...\SirFallen`; Mods' files shows
+      `...\SirFallenModdedNext`; Save backups says none yet.
+- [ ] Mods lists Practice, Level Editor, TAS and Uncapped FPS from the local
+      server. Mod API isn't listed (it's built in). No "no mod-index key"
+      banner.
 - Wrong title or folder? Stop. Send a screenshot; don't press Play.
 - Empty list? Send the server window's output and a screenshot.
 
@@ -109,15 +115,18 @@ step names it.
 
 ### 1.1 First launch: Mod API only (UNTESTED)
 Everything else needs this. All mods and packs off.
-- [ ] Play. The warning about achievements and leaderboards shows first. The
-      game reaches the title ("Sir Modded") and a level.
-- [ ] The save went to `%APPDATA%\SirFallenModdedNext` (it now has an account
-      folder; the first launch copied your Steam save into it). If anything
-      new appeared in `%APPDATA%\SirFallenModded` or `%APPDATA%\SirFallen`,
-      **stop and send it** (full check in 1.7).
+- [ ] Play. The Launch notice says progress and achievements count and
+      leaderboards are off. The game reaches the title ("Sir Modded") with
+      your own progress (gold, unlocks) and a level.
+- [ ] Settings > Save backups lists one: "first backup, kept". Its folder
+      (Open backups folder) has your account folder, `settings.cfg` and
+      `backup.json`.
+- [ ] Nothing new appeared in `%APPDATA%\SirFallenModded` (the friends-test
+      folder; full check in 1.7).
 - [ ] `sf_report.json`: `boot` "ok", `format` 2, `edition` "next",
-      `user_dir` ends in `SirFallenModdedNext`, `gate_took_over_path` true,
-      `extension_failures` empty, `chains` has one link (`core`) on each
+      `user_dir` ends in `SirFallenModdedNext`, `game_save` "SirFallen",
+      `steam_progress` true, `gate_took_over_path` true,
+      `extension_failures` empty, `chains` has one link (`modapi`) on each
       script, no `overlaps.findings` of severity warn or error, no
       "depth hint" warning.
 - [ ] `after_startup.global_steam_uses_gate` true; Steam connected.
@@ -131,8 +140,9 @@ Everything else needs this. All mods and packs off.
 - [ ] **Steam gate split (Wave 3 review fix):** `sf_report.json`
       `gate_delegated_to_core` lists `find_leaderboard`,
       `upload_leaderboard_score` and `upload_chained_score`; `gated` still
-      has `setAchievement`, `steam_set_stat_int`, `upload_ghost`,
-      `host_lobby`, `join_lobby`; `guarded` is empty. (Before the fix the
+      has `upload_ghost`, `host_lobby`, `join_lobby`; `gated_progress` has
+      `setAchievement` and `steam_set_stat_int` (they go through when
+      progress counts, 2.5); `guarded` is empty. (Before the fix the
       gate also sat on top of Mod API's uploads and `find_leaderboard`, so a
       level editor level's board never got times and waited on a refresh.)
       The challenge-level step above still sends nothing to Steam
@@ -142,31 +152,13 @@ Everything else needs this. All mods and packs off.
 ### 1.2 Two links on one game script (SPEC 15.1) (UNTESTED)
 The whole design rests on this.
 
-**a) Mod API + Unlock Everything** (use a fresh `SirFallenModdedNext` save, or
-one with no reunions yet: rename the folder first, the manager makes a new copy).
-- [ ] Turn on Unlock Everything only. Play.
-- [ ] `sf_report.json` `chains`: `res://items/moving_platform.gd` and
-      `res://items/moving_slope_platform.gd` each list `core` then
-      `unlock_everything`. `extension_failures` empty.
-- [ ] `overlaps.findings`: two `shared` infos (both change `_ready`), nothing
-      worse.
-- [ ] In a level with moving platforms, the platform reset key works with no
-      reunion found yet (Unlock Everything's link).
-- [ ] Mod API's part still works: in a level editor level, a moving platform
-      placed upside down or sideways behaves as before (Mod API's link).
-- [ ] Turn the mod off (same save, no reunions): the reset key does nothing.
-
-**b) chain_test** (Unlock Everything off).
+**chain_test** (Unlock Everything is gone, so this fixture is the second link).
 - [ ] Add mod folder `chain_test`, turn it on, play a level with a moving platform.
 - [ ] `godot.log` has `[chain_test] moving_platform._ready ran on top of Mod API's`.
 - [ ] The reset key works at once; editor levels' moving platforms behave as before.
-- [ ] Report: chain `core, chain_test`; info "Sir Fallen Mod API and Chain Test
+- [ ] Report: chain `modapi, chain_test`; info "Sir Fallen Mod API and Chain Test
       both change moving_platform._ready; both changes run."; a "no depth hint"
       warning (the manager zipped a folder) is fine.
-
-**c) Three links:** chain_test and Unlock Everything both on.
-- [ ] The chain is `core, chain_test, unlock_everything`; both log/reset
-      checks above still pass.
 
 - Fails with "was compiled before the link under it", or platforms act like
   the plain game? Chaining needs the fallback (DESIGN.md). Send the usual.
@@ -245,21 +237,26 @@ On an account that owns the DLCs and, if you can, one that doesn't.
 - [ ] With the DLCs: the Phoenix DLC door opens as normal, Phoenix content is
       there, the gold armour (Supporter DLC) is there. No "locked again"
       warning.
-- [ ] Without them: turn on Unlock Everything. The DLC door stays shut,
-      Phoenix stays locked, the gold armour is locked again, and the report's
-      `warnings` says "Paid DLC this account doesn't own was locked again".
+- [ ] Without them: the DLC door stays shut, Phoenix stays locked and the
+      gold armour is locked (the guard runs on every scene change; with the
+      real save, nothing a mod does can unlock them for good).
 - Question for Frogorian: should the gold armour stay in the guard?
   (`GUARD_GOLD_ARMOUR` in `mods/modapi/res/sfmods/modapi/mod_api.gd`.)
 - Fails? Say which account, which DLCs it owns, and send the usual.
 
 ### 1.7 The save folder comes from the launch file (SPEC 15.8) (UNTESTED)
-- [ ] After the steps above: the game saved only into
+- [ ] After the steps above: the game's save went into `%APPDATA%\SirFallen`
+      (your real save) and the mods' files (logs, `sf_hud.cfg`) into
       `%APPDATA%\SirFallenModdedNext`. The "Date modified" of
-      `%APPDATA%\SirFallen`, `%APPDATA%\SirFallenModded` and
-      `%LOCALAPPDATA%\SirFallenMods` are as you noted in 0.1.
+      `%APPDATA%\SirFallenModded` and `%LOCALAPPDATA%\SirFallenMods` are as
+      you noted in 0.1.
 - [ ] `runtime\<build>\sf_launch.json` has `format: 2`, `edition: "next"`,
-      `user_dir: "SirFallenModdedNext"`, `server: "http://127.0.0.1:8790"`,
-      and each mod's `type` and `source`.
+      `user_dir: "SirFallenModdedNext"`, `game_save: "SirFallen"`,
+      `steam_progress: true`, `server: "http://127.0.0.1:8790"`, and each
+      mod's `type` and `source`.
+- [ ] Edit that `sf_launch.json`: `"game_save": "Other"`. Start
+      `runtime\<build>\sir_fallen.exe` by hand: the loader stops with a
+      message that only SirFallen is allowed.
 - [ ] Edit that `sf_launch.json`: `"user_dir": "SirFallen"`. Start
       `runtime\<build>\sir_fallen.exe` by hand (not with Play). The loader stops
       at once with a message about the save folder. Nothing in any save folder
@@ -275,7 +272,7 @@ had already loaded and that were changed in place), `skipped` (and why),
 
 | # | Turn on | Do | Pass if |
 |---|---|---|---|
-| a | Example Pack (from the list, or Add mod folder `mods\example_pack`) | A level with a spring and a checkpoint. | Spring teal and pink, flag purple and waving. `applied` lists `spring2.png` and `checkpoint_flag.png`; `in_place` does **not** list `spring2.png`. |
+| a | Example Pack (Add mod folder `sf-sdk\examples\example_pack`) | A level with a spring and a checkpoint. | Spring teal and pink, flag purple and waving. `applied` lists `spring2.png` and `checkpoint_flag.png`; `in_place` does **not** list `spring2.png`. |
 | b | `pt_knight` | Any level, then the armour menu. | The knight has swapped colours in both. |
 | c | `pt_tiles` | A castle level. | Castle tiles have swapped colours. |
 | d | `pt_menu` | Main menu. | Background has swapped colours. |
@@ -303,8 +300,8 @@ had already loaded and that were changed in place), `skipped` (and why),
 # Part 2. The mods in detail
 
 ### 2.1 All of Frogorian's mods together (SPEC 15.6) (UNTESTED)
-- [ ] All five code mods on. Report `mods` order:
-      `core, level_editor, practice, tas, uncapped_fps, unlock_everything`
+- [ ] All four code mods on. Report `mods` order:
+      `modapi, level_editor, practice, tas, uncapped_fps`
       (by id now; the old `order` numbers are gone).
 - [ ] Pause menu: Customization, TAS, Level Editor, Mods.
 - [ ] A normal session: title, a few levels, pause menu, settings.
@@ -357,11 +354,29 @@ had already loaded and that were changed in place), `skipped` (and why),
 - [ ] Practice + Uncapped FPS, Show FPS on: timer, then the two readouts, then
       "N fps", no gaps or overlaps.
 
-### 2.5 Unlock Everything (UNTESTED)
-- [ ] After the title, the wardrobe has every skin, aura and item, all name
-      and sticker colours. `godot.log` has
-      `[UnlockEverything] unlocked N things in the modded save` once.
-- [ ] Paid DLC: see 1.6. The Steam save didn't change.
+### 2.5 Your real save (new 2026-12-15) (UNTESTED)
+- [ ] **Progress counts:** with only Uncapped FPS on, finish a challenge you
+      haven't finished (or beat a time). Quit, start the game from Steam
+      without mods: it shows as finished / the new time.
+- [ ] **Achievements count:** if you have one left that's quick to get (or a
+      jump / slope / spike count close to the next step), earn it modded: it
+      shows in Steam. `blocked_calls` doesn't list `setAchievement`.
+- [ ] **Leaderboards stay off:** the finished challenge's time is not on the
+      Steam board; `blocked_calls` lists the upload.
+- [ ] **Assisted runs don't count:** turn Practice on (backtick) in a
+      challenge, finish it, go back to the hub. Start the game without mods:
+      that challenge is unchanged. Same with a TAS movie playing a level to
+      the end. An achievement earned during such a run doesn't reach Steam
+      (`blocked_calls` lists `setAchievement`).
+- [ ] **Level Editor levels don't count:** play and finish an editor level
+      (your own and a downloaded one). Without mods, the game is unchanged and
+      nothing named `custom_...` is in the save (the level count and
+      percentages in the menus are as before).
+- [ ] **Settings:** change a setting (volume) modded; it's the same without
+      mods (one `settings.cfg`, the real one).
+- [ ] **Steam Cloud:** after a modded session, look at
+      store.steampowered.com/account/remotestorage: `game_save_data.dat` has
+      a new date (it may only update at your next normal launch; note which).
 
 ### 2.6 Level Editor (UNTESTED)
 For the online steps the local server from 0.3 must be running.
@@ -472,8 +487,15 @@ For the online steps the local server from 0.3 must be running.
 ### 3.6 Profiles
 - [ ] New / Rename / Delete on the profile bar; switching keeps each
       profile's mods and packs. Copy share code, then Import: it comes back.
-- [ ] Settings > Modded save: each Play adds a backup; "Start again from my
-      Steam save" backs up first.
+- [ ] Settings > Save backups: each Launch adds one ("before Launch"); the
+      first stays marked "first backup, kept".
+- [ ] Restore an older backup (game closed): your save goes back to it, and a
+      "before a restore" backup of what you had appears at the top. Restore
+      that one: you're back where you were.
+- [ ] With the game running, Restore says to close Sir Fallen first.
+- [ ] Optional, on a copy of the save only: a much smaller
+      `game_save_data.dat` makes Launch warn "much smaller than at your last
+      Launch" with Launch anyway / restore.
 
 ---
 

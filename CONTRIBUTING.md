@@ -33,8 +33,8 @@ Repos: `https://github.com/<org>/<repo>` (TODO: the org doesn't exist yet).
 - A reviewer may ask for changes. That's normal.
 - Changes to the loader, Mod API's safety parts (Steam gate, paid-DLC guard, zip
   checks), signing or the scanner get the closest look.
-- Mods get listed through a separate review: a pull request to `sf-mods-index`
-  ([SUBMITTING.md](../sf-mods-index/SUBMITTING.md)).
+- Mods get listed through a separate review: a pull request to the mod index (`sf-mod-manager/index`)
+  ([SUBMITTING.md](../sf-mod-manager/index/SUBMITTING.md)).
 
 ## Commit style
 
@@ -92,10 +92,10 @@ Good habits:
 2. Add `manifest.json` (manifest v2, SPEC section 1), your files under
    `res/sfmods/<id>/`, `README.md`, `CHANGELOG.md` and `LICENSE`. Look at
    `mods/unlock_everything` for a small example.
-3. Read the [mod rules](../sf-mods-index/MOD_RULES.md).
+3. Read the [mod rules](../sf-mod-manager/index/MOD_RULES.md).
 4. Run `.\sfmod.ps1 check <id>` and fix what it says.
 5. Try it in the game with **Add mod folder** in the manager.
-6. To get it listed: [SUBMITTING.md](../sf-mods-index/SUBMITTING.md).
+6. To get it listed: [SUBMITTING.md](../sf-mod-manager/index/SUBMITTING.md).
 
 `check`, `build` and `pack` need to know the game's files and each game
 script's functions. You don't need the game's code for that: they read

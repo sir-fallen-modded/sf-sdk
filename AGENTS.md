@@ -9,7 +9,9 @@ which runs a copy of the exe with the save in `%APPDATA%\SirFallenModdedAgent`
 (the agents' test save; devplay and `sfmod.ps1` pick it from `CLAUDECODE=1`).
 `%APPDATA%\SirFallenModdedNext` is Frogorian's: never write to it or launch
 with it, and run `devprep` only through `sfmod.ps1`, never `python3 sfmod.py`
-in WSL directly. Follow the steps in
+in WSL directly. (Run by Frogorian, devplay plays on the real save
+`%APPDATA%\SirFallen` with achievements; run by an agent it never does.)
+Follow the steps in
 `C:\Coding\Sir Fallen\AGENTS.md` ("The one exception"): check
 `sf_report.json` right after start, run `.\devplay.ps1 -Report` after every
 run, and stop everything if "Saves untouched" isn't PASS.

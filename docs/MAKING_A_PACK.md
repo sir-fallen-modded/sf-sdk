@@ -98,7 +98,7 @@ To get your pack into the manager's list for everyone:
    `pack/`, `preview.png` if you have one, a `LICENSE` file, and a
    `CHANGELOG.md` with what's in this version.
 2. Add `"source": "https://github.com/<you>/<id>"` to `manifest.json`.
-3. Follow `SUBMITTING.md` in the mod list repository (`sf-mods-index`).
+3. Follow `SUBMITTING.md` in the mod list repository (the mod index (`sf-mod-manager/index`)).
    Someone checks it, then it goes in the list.
 
 Only submit art you made yourself, or art whose licence lets you share it.
