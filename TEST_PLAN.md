@@ -372,6 +372,10 @@ had already loaded and that were changed in place), `skipped` (and why),
       (your own and a downloaded one). Without mods, the game is unchanged and
       nothing named `custom_...` is in the save (the level count and
       percentages in the menus are as before).
+- [ ] **...but their leaderboards still work:** your own level's time is on
+      its board (kept on this PC); the downloaded level's time is on its board
+      on the level server (another PC or the server's page shows it). A run
+      with practice or TAS on still isn't sent to the server.
 - [ ] **Settings:** change a setting (volume) modded; it's the same without
       mods (one `settings.cfg`, the real one).
 - [ ] **Steam Cloud:** after a modded session, look at
