@@ -28,7 +28,8 @@ extends Node
 ##      method that writes to Steam (leaderboard and ghost uploads, lobbies) is
 ##      replaced by one that only logs the call. Achievements and stats
 ##      (PROGRESS_METHODS) go through when the launch file allows them
-##      ("steam_progress") and no assisted mode (TAS, practice) is on this run. The gate is
+##      ("steam_progress") and progress counts (Core: no assisted mode such as
+##      TAS or practice this run, and not a Level Editor level). The gate is
 ##      generated from the live script's own method list, so it fits whatever
 ##      steam.gd the Steam build ships (its pack is encrypted; we can't read it).
 ##      Loading steam.gd compiles the top links of the autoloads it names
@@ -76,7 +77,8 @@ const GATE_PATTERN := "(?i)(achiev|upload|submit|set_stat|setstat|store_?stat|fi
 # Never gated: reads, and engine callbacks.
 const NEVER_GATE_PATTERN := "(?i)(^|_)(get|is|has)_|^(request|download|find|_init$|_ready$|_enter_tree$|_exit_tree$|_process$|_physics_process$|_notification$|_input$|_unhandled_input$)"
 # Achievements and stats: to Steam when the launch allows it ("steam_progress")
-# and the run isn't assisted (TAS, practice, teleport); otherwise only logged.
+# and progress counts (SFCore.progress_counts: not an assisted run, not a Level
+# Editor level); otherwise only logged.
 const PROGRESS_METHODS := ["setAchievement", "steam_set_stat_int"]
 # The real save folder (in %APPDATA%) the launch file may name as "game_save".
 const GAME_SAVE_DIR := "SirFallen"
@@ -221,6 +223,8 @@ func steam_progress_allowed() -> bool:
 	if not _steam_progress:
 		return false
 	var api = Engine.get_main_loop().root.get_node_or_null("SFCore") if Engine.get_main_loop() is SceneTree else null
+	if api != null and api.has_method("progress_counts"):
+		return bool(api.progress_counts())   # not assisted, not a Level Editor level
 	return api != null and api.has_method("run_assisted") and not api.run_assisted()
 
 
