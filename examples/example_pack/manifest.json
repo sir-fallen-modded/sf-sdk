@@ -9,7 +9,7 @@
     "Frogorian"
   ],
   "licence": "MIT",
-  "source": "https://github.com/sir-fallen-mods/example_pack",
+  "source": "https://github.com/sir-fallen-modded/sf-sdk/tree/main/examples/example_pack",
   "sf_api": 2,
   "game_builds": [],
   "conflicts": [],

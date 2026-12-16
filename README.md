@@ -11,8 +11,8 @@ Mods are not in this repo. Each mod is its own repo in `../mods/<id>`
 - How it works: [DESIGN.md](DESIGN.md). Shared formats: `SPEC.md` in the
   workspace (sections 1 to 7 for mod authors).
 - What to test in the game: [TEST_PLAN.md](TEST_PLAN.md).
-- Rules every mod follows: [MOD_RULES.md](../sf-mod-manager/index/MOD_RULES.md)
-  (TODO: link to `https://github.com/<org>/sf-mod-manager/tree/main/index` once it exists).
+- Rules every mod follows: [MOD_RULES.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md),
+  in the mod list ([sf-mod-manager/index](https://github.com/sir-fallen-modded/sf-mod-manager/tree/main/index)).
 - How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
   [Code of conduct](CODE_OF_CONDUCT.md). [Security](SECURITY.md).
 

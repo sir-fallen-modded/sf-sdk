@@ -4,7 +4,7 @@ The Steam build (since 25 Sep 2026, build 25522898) is **Godot 4.7.0 with an
 encrypted pack**. Mods can't ship whole copies of game scripts. They change the
 game by **extending** its scripts, and by hooking into **Sir Fallen Mod API**.
 
-The shared formats are in [../SPEC.md](../SPEC.md). This file says how the
+The shared formats are in ../SPEC.md. This file says how the
 pieces work and why. Test steps: [TEST_PLAN.md](TEST_PLAN.md).
 
 ## How a modded launch works

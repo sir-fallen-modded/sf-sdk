@@ -19,11 +19,12 @@ discussions and chat.
 - Sharing someone's private information without their clear permission.
 - Trolling, spam, or deliberately derailing a discussion.
 - Uploading malware or trying to get round review (see
-  [MOD_RULES.md](../sf-mod-manager/index/MOD_RULES.md)).
+  [MOD_RULES.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md)).
 
 ## Reporting
 
-Tell a maintainer privately: TODO (Frogorian to choose a contact address). Reports
+Tell a maintainer privately: the **Security** tab of any of the project's repos,
+"Report a vulnerability" (only the maintainers see it). Reports
 are kept private. If the problem is a maintainer, say so and the report goes to
 someone else.
 

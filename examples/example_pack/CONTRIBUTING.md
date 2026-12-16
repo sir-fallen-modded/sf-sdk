@@ -1,14 +1,14 @@
 # Contributing
 
 Thanks for helping with this pack. The main guide is
-[sf-sdk/CONTRIBUTING.md](../../sf-sdk/CONTRIBUTING.md): how to propose a
+[sf-sdk/CONTRIBUTING.md](../../CONTRIBUTING.md): how to propose a
 change, how review works, commit style, and how to test in the game safely
 (modded play has its own save).
 
-- Code of conduct: [sf-sdk/CODE_OF_CONDUCT.md](../../sf-sdk/CODE_OF_CONDUCT.md).
-- Rules every listed mod follows: [MOD_RULES.md](../../sf-mod-manager/index/MOD_RULES.md).
-- Making packs: [sf-sdk/docs/MAKING_A_PACK.md](../../sf-sdk/docs/MAKING_A_PACK.md).
-- Security problems: [sf-sdk/SECURITY.md](../../sf-sdk/SECURITY.md), not a
+- Code of conduct: [sf-sdk/CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md).
+- Rules every listed mod follows: [MOD_RULES.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md).
+- Making packs: [sf-sdk/docs/MAKING_A_PACK.md](../../docs/MAKING_A_PACK.md).
+- Security problems: [sf-sdk/SECURITY.md](../../SECURITY.md), not a
   public issue.
 
 In short: change `art/make_art.py` rather than the PNGs by hand, run it, then

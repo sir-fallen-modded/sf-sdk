@@ -24,7 +24,8 @@ security problem or a malicious mod? Don't open an issue: see
 4. Open a pull request. Say what it changes, why, and how you tested it. If you
    tested in the game, say which mods were on.
 
-Repos: `https://github.com/<org>/<repo>` (TODO: the org doesn't exist yet).
+Repos: https://github.com/sir-fallen-modded (one repo per mod; the mod list is the `index/` folder of
+sf-mod-manager).
 
 ## Review and approval
 
@@ -34,7 +35,7 @@ Repos: `https://github.com/<org>/<repo>` (TODO: the org doesn't exist yet).
 - Changes to the loader, Mod API's safety parts (Steam gate, paid-DLC guard, zip
   checks), signing or the scanner get the closest look.
 - Mods get listed through a separate review: a pull request to the mod index (`sf-mod-manager/index`)
-  ([SUBMITTING.md](../sf-mod-manager/index/SUBMITTING.md)).
+  ([SUBMITTING.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/SUBMITTING.md)).
 
 ## Commit style
 
@@ -94,10 +95,10 @@ Good habits:
 2. Add `manifest.json` (manifest v2, SPEC section 1), your files under
    `res/sfmods/<id>/`, `README.md`, `CHANGELOG.md` and `LICENSE`. Look at
    `mods/practice` for a small example.
-3. Read the [mod rules](../sf-mod-manager/index/MOD_RULES.md).
+3. Read the [mod rules](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md).
 4. Run `.\sfmod.ps1 check <id>` and fix what it says.
 5. Try it in the game with **Add mod folder** in the manager.
-6. To get it listed: [SUBMITTING.md](../sf-mod-manager/index/SUBMITTING.md).
+6. To get it listed: [SUBMITTING.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/SUBMITTING.md).
 
 `check`, `build` and `pack` need to know the game's files and each game
 script's functions. You don't need the game's code for that: they read

@@ -5,9 +5,8 @@
 **Don't open a public issue** for a security problem or a malicious mod.
 Report it privately:
 
-- Contact: TODO (Frogorian to choose a private address).
-- Or, once the repo is on GitHub: the repo's **Security** tab, "Report a
-  vulnerability" (TODO: turn on private vulnerability reporting).
+- Use the repo's **Security** tab, "Report a vulnerability" (GitHub's private
+  vulnerability reporting). Only the maintainers see the report.
 
 Please include:
 - what you found and where (repo, file, version, or the mod's id and version);
@@ -63,4 +62,4 @@ came from.
 - **Game key:** the `X-Game-Key` the game and manager send only keeps casual
   visitors out. It ships inside the game, so it isn't a secret.
 
-Mod rules: [MOD_RULES.md](../sf-mod-manager/index/MOD_RULES.md).
+Mod rules: [MOD_RULES.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md).
