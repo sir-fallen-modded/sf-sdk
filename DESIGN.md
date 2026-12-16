@@ -4,7 +4,7 @@ The Steam build (since 25 Sep 2026, build 25522898) is **Godot 4.7.0 with an
 encrypted pack**. Mods can't ship whole copies of game scripts. They change the
 game by **extending** its scripts, and by hooking into **Sir Fallen Mod API**.
 
-The shared formats are in ../SPEC.md. This file says how the
+The formats and the SF API are in [docs/SPEC.md](docs/SPEC.md). This file says how the
 pieces work and why.
 
 ## How a modded launch works
@@ -117,12 +117,8 @@ Refused before anything compiles:
   instead, and puts the hooks mods need into them;
 - extending `steam.gd` (Mod API only);
 - two mods replacing one function, or a mod replacing a function Mod API protects
-  (`protected` in Mod API's manifest: the Bhop Fix functions);
+  (`protected` in Mod API's manifest);
 - two mods claiming one thing, two mods adding one autoload.
-
-Fallback if chaining two links fails in Frogorian's test (SPEC 2.1): rewrite the
-`extends` line of every link above the first to the link below it, and load
-links with `CACHE_MODE_IGNORE`. A plan, not code.
 
 ## The overlap report
 

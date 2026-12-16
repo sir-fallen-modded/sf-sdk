@@ -8,8 +8,8 @@ The game-side half of Sir Fallen modding:
 Mods are not in this repo. Each mod is its own repo in `../mods/<id>`
 (Mod API too).
 
-- How it works: [DESIGN.md](DESIGN.md). Shared formats: `SPEC.md` in the
-  workspace (sections 1 to 7 for mod authors).
+- How it works: [DESIGN.md](DESIGN.md). Formats and the SF API:
+  [docs/SPEC.md](docs/SPEC.md).
 - Rules every mod follows: [MOD_RULES.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md),
   in the mod list ([sf-mod-manager/index](https://github.com/sir-fallen-modded/sf-mod-manager/tree/main/index)).
 - How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -58,7 +58,7 @@ When a decompiled game (`SF_VANILLA`, outside the workspace) is there, sfmod
 reads it instead; the answers are the same (a unit test
 checks every mod both ways). `SF_GAME=api` or `SF_GAME=decompile` picks one.
 `convert` and `sync` need the decompile plus `SF_BASE` and `SF_FORK`. Those
-folders are only ever read. See SPEC section 13.1 for every path.
+folders are only ever read.
 
 ### game_api.json
 

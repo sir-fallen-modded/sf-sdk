@@ -83,7 +83,7 @@ Good habits:
 
 1. Make a repo `mods/<id>` next to this one (the id: lowercase letters, digits
    and `_`, starting with a letter).
-2. Add `manifest.json` (manifest v2, SPEC section 1), your files under
+2. Add `manifest.json` (manifest v2, [SPEC section 1](docs/SPEC.md#1-manifest)), your files under
    `res/sfmods/<id>/`, `README.md`, `CHANGELOG.md` and `LICENSE`. Look at
    `mods/practice` for a small example.
 3. Read the [mod rules](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md).
