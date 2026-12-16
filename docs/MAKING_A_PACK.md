@@ -108,4 +108,4 @@ Never art from other games.
 
 `sfmod pack <id>` checks a pack in `mods/<id>` and builds its zip. It warns
 about wrong sizes, wrong capitals, files the game doesn't have, and files that
-are still the game's own. See `mods/example_pack` for a tiny finished pack.
+are still the game's own. See `examples/example_pack` in sf-sdk for a tiny finished pack.

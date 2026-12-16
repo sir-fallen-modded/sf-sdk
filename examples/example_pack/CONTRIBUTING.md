@@ -12,7 +12,7 @@ change, how review works, commit style, and how to test in the game safely
   public issue.
 
 In short: change `art/make_art.py` rather than the PNGs by hand, run it, then
-run `.\sfmod.ps1 pack example_pack` in `sf-sdk` and say how you tested it.
+run `.\sfmod.ps1 pack examples/example_pack` in `sf-sdk` and say how you tested it.
 Only art you made yourself: never art from the game or other games. Don't
 change the version (it stays `1.0.0` until the public release); add notes
 under `## 1.0.0` in `CHANGELOG.md`. Frogorian reviews and merges.

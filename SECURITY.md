@@ -29,7 +29,8 @@ came from.
 - The loader (`loader/sfboot/`): zip checks, mounting, the Steam gate, the
   save-folder check, extension chains, resource packs.
 - Ways for a mod to get round the loader's rules (run native code, write
-  outside the modded save, reach Steam leaderboards, unlock paid DLC).
+  outside the mods' folder, reach Steam leaderboards, change the save's
+  progress or achievements outside normal play, unlock paid DLC).
 - `sfmod`: signing, building, the write guard.
 - Sir Fallen Mod API's safety parts (paid-DLC guard, Steam routing): report them
   here or in Mod API's repo.

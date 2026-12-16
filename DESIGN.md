@@ -62,7 +62,7 @@ It defines only what it changes. Several mods may extend the same game script.
 Their links form a **chain**:
 
 ```
-game's moving_platform.gd ← Mod API's link ← Unlock Everything's link
+game's moving_platform.gd ← Mod API's link ← another mod's link
 ```
 
 How the loader builds a chain:
@@ -167,7 +167,7 @@ whatever mods are off.
 ## Always on in Mod API
 
 - **Bhop Fix.** A quick jump tap is always cut short, even when the press and
-  release land in the same frame. No mod, no flag. The old `bhop_fix` id is retired.
+  release land in the same frame. No mod, no flag. (The old `bhop_fix` mod is gone.)
 - **Paid-DLC guard.** On every scene change and before `level_loaded`, Mod API puts
   `phoenix_dlc`, `items.dlc_door` and `armors.gold` back to what Steam says this
   account owns. Mods can't extend `steam.gd`, so they can't fake the answer.
@@ -175,8 +175,11 @@ whatever mods are off.
 
 ## Steam
 
-The gate sits directly on the game's `steam.gd`, under everything. Blocked (and
-logged): achievements and stat writes, every score and ghost upload, file shares,
+The gate sits directly on the game's `steam.gd`, under everything. Achievements
+and stats (`setAchievement`, `steam_set_stat_int`) go through when the launch
+file says `"steam_progress": true` and progress counts (`ModAPI.progress_counts`:
+not an assisted run, not a Level Editor level); otherwise they are logged.
+Blocked (and logged): every score and ghost upload, file shares,
 lobbies, `auto_online_connect`. Still working: leaderboard reads, names, the
 overlay, presence, screenshots. `find_leaderboard` is find-or-create on Steam:
 Mod API's Steam link answers `custom…` boards itself (never calling the game's

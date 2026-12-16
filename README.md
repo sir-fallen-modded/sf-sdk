@@ -117,8 +117,10 @@ python3 -m unittest discover -s tests
   door, otherwise the vendored copy in `tools/sfscan/`. After a scanner change
   is committed in the index, run `vendor-scanner` (a unit test fails until the
   copies match).
-- `devplay.ps1` runs only the `next` edition (`%APPDATA%\SirFallenModdedNext`)
-  and refuses anything else, so it never touches the friends-test modded save.
+- `devplay.ps1` runs only the `next` edition: mods' files in
+  `%APPDATA%\SirFallenModdedNext`, the game's save your real one (backed up
+  first, like the manager). Run by an agent it uses its own test folder
+  (`SirFallenModdedAgent`) for both, with no achievements.
   Testing through the next-edition manager is still the main way.
 - Everything stays version `1.0.0` until the public release.
 

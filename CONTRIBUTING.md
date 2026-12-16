@@ -64,16 +64,18 @@ Repos: `https://github.com/<org>/<repo>` (TODO: the org doesn't exist yet).
 (AI agents working on this project are told never to start the game. That rule
 is for them, not for you.)
 
-The manager keeps modded play away from your normal game:
-- Modded play saves in its own folder: `%APPDATA%\SirFallenModdedNext` for a
-  manager you built yourself (the `next` edition), `%APPDATA%\SirFallenModded`
-  for the released one. The first modded launch copies your Steam save into it.
-- The manager backs the modded save up before every launch
-  (`%LOCALAPPDATA%\SirFallenModsNext\save_backups\`, or `SirFallenMods`).
-- Your Steam save (`%APPDATA%\SirFallen`) and the Steam game folder are only
-  read, never written.
-- Modded runs never reach Steam leaderboards or achievements: the loader blocks
-  those writes.
+How modded play treats your game:
+- It uses your real save (`%APPDATA%\SirFallen`): progress, unlocks and
+  achievements count. Runs with an assisted mode (TAS, practice) and Level
+  Editor levels don't count at all.
+- The manager backs the save up before every launch
+  (`%LOCALAPPDATA%\SirFallenModsNext\save_backups\`, or `SirFallenMods`) and
+  can restore it.
+- Mods' own files go in `%APPDATA%\SirFallenModdedNext` for a manager you built
+  yourself (the `next` edition), `%APPDATA%\SirFallenModded` for the released
+  one.
+- Modded runs never reach Steam leaderboards: the loader blocks those writes.
+  The Steam game folder is only ever read.
 
 Good habits:
 - Back up `%APPDATA%\SirFallen` yourself before you start. It costs nothing.
@@ -91,7 +93,7 @@ Good habits:
    and `_`, starting with a letter).
 2. Add `manifest.json` (manifest v2, SPEC section 1), your files under
    `res/sfmods/<id>/`, `README.md`, `CHANGELOG.md` and `LICENSE`. Look at
-   `mods/unlock_everything` for a small example.
+   `mods/practice` for a small example.
 3. Read the [mod rules](../sf-mod-manager/index/MOD_RULES.md).
 4. Run `.\sfmod.ps1 check <id>` and fix what it says.
 5. Try it in the game with **Add mod folder** in the manager.
