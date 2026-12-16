@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test packs for Frogorian's resource pack test (TEST_PLAN_packs.md, SPEC 7.7).
+"""Test packs for the in-game resource pack test (SPEC 7.7).
 
 Run in WSL from sf-sdk:
     python3 tests/fixtures/packs/make_test_packs.py [--out DIR]

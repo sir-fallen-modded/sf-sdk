@@ -10,7 +10,6 @@ Mods are not in this repo. Each mod is its own repo in `../mods/<id>`
 
 - How it works: [DESIGN.md](DESIGN.md). Shared formats: `SPEC.md` in the
   workspace (sections 1 to 7 for mod authors).
-- What to test in the game: [TEST_PLAN.md](TEST_PLAN.md).
 - Rules every mod follows: [MOD_RULES.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md),
   in the mod list ([sf-mod-manager/index](https://github.com/sir-fallen-modded/sf-mod-manager/tree/main/index)).
 - How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -29,7 +28,7 @@ tools/convert_rules.json  which game scripts Mod API extends, plus hand edits
 tools/resolved/           hand merges for `sfmod convert`
 tools/sfscan/             the mod scanner, vendored from the mod index (sf-mod-manager/index) (VENDORED.txt: commit, sha256s)
 sfmod.ps1                 runs sfmod.py in WSL from Windows
-devplay.ps1               starts the Steam game with some mods, without the manager (next edition only)
+devplay.ps1               starts the Steam game with some mods, without the manager
 tests/                    unit tests (load order vectors, manifests, overlap report)
 dist/                     built zips (not in git)
 keys/                     signing keys (not in git)
@@ -82,20 +81,15 @@ After a game update: decompile again, run `game-api`, commit the new file.
 .\sfmod.ps1 pack <id>              # build a resource pack (tools/sfpack.py, in progress)
 .\sfmod.ps1 pack-template          # the template pack for artists (in progress)
 .\sfmod.ps1 keygen                 # TEST signing keys in keys\ (refuses to overwrite)
-.\sfmod.ps1 index                  # sign dist\ into ..\_local_publish\mods\index-v2.json
-.\sfmod.ps1 publish                # copy the zips next to that index (local, no network)
-.\sfmod.ps1 publish-manager        # the built manager's update into ..\_local_publish\manager
+.\sfmod.ps1 index                  # sign dist\ into a mod list (index-v2.json), on this PC
+.\sfmod.ps1 publish                # copy the zips next to that list (on this PC, no network)
 .\sfmod.ps1 devprep [mods]         # dist\devplay\: what the manager would write for a launch
 .\sfmod.ps1 devreport              # print the loader's last report
-.\sfmod.ps1 status                 # what's built, what's in the local index
+.\sfmod.ps1 status                 # what's built, what's in the signed list
 .\sfmod.ps1 vendor-scanner [--check]  # copy the mod index (sf-mod-manager/index)\scanner (as committed) into tools\sfscan
 ```
 
-`publish` and `publish-manager` only reach the real server with
-`--target pi` and `SF_ALLOW_PI=1`. Only Frogorian does that.
-
-To serve the local index to the manager's `next` edition, run
-`sf-level-server` on port 8790 (its README says how).
+`index` and `publish` only write files on your PC; nothing here uploads.
 
 ## Tests
 
@@ -107,18 +101,15 @@ python3 -m unittest discover -s tests
 
 ## Status
 
-- Loader and Mod API: rewritten for chains and the SF API (sf_api 2). Not yet run
-  in the game. See [TEST_PLAN.md](TEST_PLAN.md).
+- Loader and Mod API: chains and the SF API (sf_api 2), tested in the game.
 - Resource packs (`packs.gd`, `sfpack.py`): in progress.
 - `check` runs the scanner from `sf-mod-manager/index/scanner` when that repo is next
   door, otherwise the vendored copy in `tools/sfscan/`. After a scanner change
   is committed in the index, run `vendor-scanner` (a unit test fails until the
   copies match).
-- `devplay.ps1` runs only the `next` edition: mods' files in
-  `%APPDATA%\SirFallenModdedNext`, the game's save your real one (backed up
-  first, like the manager). Run by an agent it uses its own test folder
-  (`SirFallenModdedAgent`) for both, with no achievements.
-  Testing through the next-edition manager is still the main way.
+- `devplay.ps1` starts the game with some mods without the manager. Like the
+  manager, it plays on your real save and backs it up first. Testing through
+  the manager (Add mod folder) is the main way.
 - Everything stays version `1.0.0` until the public release.
 
 ## Licence

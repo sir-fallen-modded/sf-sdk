@@ -5,19 +5,19 @@ encrypted pack**. Mods can't ship whole copies of game scripts. They change the
 game by **extending** its scripts, and by hooking into **Sir Fallen Mod API**.
 
 The shared formats are in ../SPEC.md. This file says how the
-pieces work and why. Test steps: [TEST_PLAN.md](TEST_PLAN.md).
+pieces work and why.
 
 ## How a modded launch works
 
 ```
-Mod Manager (Tauri)                       %LOCALAPPDATA%\SirFallenModsNext\   (SirFallenMods at launch)
+Mod Manager (Tauri)                       %LOCALAPPDATA%\SirFallenMods\
   Play ─► copies sir_fallen.exe + DLLs ─► runtime\<buildid>\sir_fallen.exe   (Steam folder: read only)
           writes override.cfg, sf_launch.json (format 2), sfboot\*.gd
           starts runtime\<buildid>\sir_fallen.exe ++ --sf-launch=...
 
 Godot startup (override.cfg next to the exe):
-  user dir = SirFallenModdedNext (next edition) or SirFallenModded (live);
-             SirFallenModdedAgent when an agent runs devplay (CLAUDECODE=1)
+  user dir = SirFallenModded (the mods' files); the game's own save and settings
+             stay in %APPDATA%\SirFallen (Mod API's SaveAndLoad link)
   autoloads: SFBoot, ModAPI, <game's, some pointed at the top link of their chain>, <mods'>
 
 SFBoot._init (before any game script runs):
@@ -89,8 +89,8 @@ Order of the chains:
   `RaceManager`, and those name `Stats` again: without this, compiling Mod API's
   link compiled the mod's top link too, on the game's script. Godot creates
   the autoload nodes from the list it read at start, so the nodes still get
-  the top link. (Agent test 1.3, 2026-12-13: reorder alone, or this alone,
-  still fails; both together pass.)
+  the top link. (Tested 2026-12-13: reorder alone, or this alone, still
+  fails; both together pass.)
 - The **top link of an autoload chain keeps its own path**. override.cfg points
   the autoload at it, so members Mod API adds (`Stats.dev_mode`) type-check.
 - **Then the other game scripts, parents before children.** A script's depth comes from the
@@ -109,7 +109,7 @@ Members a lower link adds (Mod API's `Stats.dev_mode`, another mod's
 `<id>_...`) must be read by name: `get("dev_mode")`, `call("x_f")`, or through
 the SF API. At run time the link still sits on the whole chain, and `super()`
 goes down through every link. Other scripts naming the autoload
-(`Stats.dev_mode` in Practice) are fine. (Agent test 1.3, 2026-12-13.)
+(`Stats.dev_mode` in Practice) are fine. (Tested 2026-12-13.)
 
 Refused before anything compiles:
 - extending a `class_name` script (it breaks every script that inherits from it
@@ -190,10 +190,18 @@ the rest. Mods reach boards through `ModAPI.register_board_provider`.
 
 ## Saves
 
-- Modded play saves only in the modded folder: `%APPDATA%\SirFallenModdedNext`
-  in this workspace, `%APPDATA%\SirFallenModded` at launch.
+- Modded play uses the player's real save (`%APPDATA%\SirFallen`): the launch
+  file says `"game_save": "SirFallen"`, and Mod API's SaveAndLoad link puts the
+  save and `settings.cfg` there. The game's `user://` is the mods' folder,
+  `%APPDATA%\SirFallenModded` (levels, TAS movies, mod settings, logs), which
+  Steam Cloud doesn't sync.
+- Progress doesn't count in assisted runs (TAS, practice, teleport, dev mode)
+  or Level Editor levels (`ModAPI.progress_counts`): nothing is saved, and on
+  leaving the level the progress is read back from the save file. A save with
+  fewer finished levels than the file on disk is never written.
+- The manager backs the save up before every launch.
 - The loader reads the launch file first, then stops the game if Godot uses any
-  other folder. Format 1 launch files mean `SirFallenModded`.
+  other `user://` folder.
 
 ## Zips
 
@@ -206,16 +214,14 @@ the rest. Mods reach boards through `ModAPI.register_board_provider`.
   `built` from the commit date. Files starting with `.` (except
   `.godot/imported/`) and `*.uid` files are left out.
 
-## The SDK tool in the workspace
+## The SDK tool
 
-- Mods live in `public/mods/<id>`, each its own repo. The originals (the
-  friends-test SDK, the decompile, the forks) are only read: `SF_BASE`,
-  `SF_VANILLA`, `SF_FORK`. Every write goes through one guard: inside the
-  workspace, never in an original.
-- Keys in `sf-sdk/keys/` are test keys (`sfmod keygen`).
-- `index` signs into `public/_local_publish/mods/` (`index-v2.json` and v1
-  `index.json`). `publish` copies the blobs there. The Pi only with
-  `--target pi` and `SF_ALLOW_PI=1`, and only Frogorian does that.
+- Mods live next to the SDK (`mods/<id>`), each its own repo. Game files it
+  reads (`SF_VANILLA` and friends) are only read. Every write goes through one
+  guard: inside the workspace only.
+- Keys made by `sfmod keygen` (in `keys/`, not in git) are test keys.
+- `index` signs a mod list on this PC; `publish` copies the zips next to it.
+  Nothing uploads.
 - `check` runs the scanner from `sf-mod-manager/index/scanner` when it is next door,
   else the copy in `tools/sfscan` (`sfmod vendor-scanner` copies the committed
   files and records the commit and sha256s in `VENDORED.txt`). Scanner errors are only warnings for v1 manifests and for Mod API

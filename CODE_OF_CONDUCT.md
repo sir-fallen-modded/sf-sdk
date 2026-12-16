@@ -1,7 +1,7 @@
 # Code of conduct
 
-This applies to every Sir Fallen mods repo (the SDK, the manager, the index,
-the level server and every mod repo) and to its issues, pull requests,
+This applies to every Sir Fallen mods repo (the SDK, the manager with the mod
+list, and every mod repo) and to its issues, pull requests,
 discussions and chat.
 
 ## Be decent

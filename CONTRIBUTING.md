@@ -62,27 +62,18 @@ sf-mod-manager).
 
 ## Testing in the game safely
 
-(AI agents working on this project are told never to start the game. That rule
-is for them, not for you.)
-
 How modded play treats your game:
 - It uses your real save (`%APPDATA%\SirFallen`): progress, unlocks and
   achievements count. Runs with an assisted mode (TAS, practice) and Level
   Editor levels don't count at all.
 - The manager backs the save up before every launch
-  (`%LOCALAPPDATA%\SirFallenModsNext\save_backups\`, or `SirFallenMods`) and
-  can restore it.
-- Mods' own files go in `%APPDATA%\SirFallenModdedNext` for a manager you built
-  yourself (the `next` edition), `%APPDATA%\SirFallenModded` for the released
-  one.
+  (`%LOCALAPPDATA%\SirFallenMods\save_backups\`) and can restore it.
+- Mods' own files go in `%APPDATA%\SirFallenModded`, apart from the save.
 - Modded runs never reach Steam leaderboards: the loader blocks those writes.
   The Steam game folder is only ever read.
 
 Good habits:
 - Back up `%APPDATA%\SirFallen` yourself before you start. It costs nothing.
-- Develop with a `next` edition manager (the default build) and a local
-  `sf-level-server`. It uses its own folders and server, so it can't upset a
-  released manager.
 - Test your mod with **Add mod folder** in the manager. The folder is zipped
   again on every launch, so you see your latest change.
 - After a launch, read the loader's report in the manager (or
