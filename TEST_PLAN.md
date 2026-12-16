@@ -324,7 +324,7 @@ had already loaded and that were changed in place), `skipped` (and why),
 - [ ] **Jumpable cannonball:** in a level editor level, a cannon set to
       jumpable fires blue balls you can bounce on (`le_ball_top.gd` is in Mod API now).
 - [ ] **A friends-test (v1) mod:** add an old v1 mod zip as a local mod. The
-      game still starts; `warnings` says it "is made for the old Mod API
+      game still starts; `warnings` says it "is made for the old Core (before Mod API)
       (sf_api 1)" and it registers nothing. (Optional.)
 
 ### 2.3 TAS (UNTESTED)
