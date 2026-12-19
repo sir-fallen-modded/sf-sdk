@@ -959,8 +959,6 @@ def build_mod(mod_id):
     man = raw_manifest(mod_id)
     os.makedirs(guard_write(DIST), exist_ok=True)
     out = os.path.join(DIST, "%s-%s.zip" % (mod_id, man["version"]))
-    if os.path.exists(out):
-        print("  (rebuilding %s at the same version: managers tell builds apart by checksum)" % os.path.basename(out))
     man_out = dict(man)
     man_out["built"] = built_date(mod_id)
     exts = []
@@ -991,7 +989,53 @@ def build_mod(mod_id):
     os.replace(tmp, guard_write(out))
     sha = sha256_file(out)
     print("%-18s %-8s %8.1f KB  %s" % (mod_id, man["version"], os.path.getsize(out) / 1024, sha[:16]))
+    for where, psha in released_shas(mod_id, man["version"]):
+        if psha == sha:
+            print("    = the released %s (%s)" % (man["version"], where))
+        else:
+            print("    ! %s %s is already released (%s) with different contents. Testing on your PC is fine;\n"
+                  "      raise the version before releasing it (docs/VERSIONING.md)." % (mod_id, man["version"], where))
     return out, sha, man_out
+
+
+# ---------------------------------------------------------------------------
+# released versions: a released version never changes (docs/VERSIONING.md)
+
+CORE_ZIP_TS = "src/assets/core_zip.ts"
+
+
+def core_zip_of(ts_text):
+    """(Mod API version, sha256) of the zip a manager's core_zip.ts holds, or None."""
+    m = re.search(r'CORE_ZIP_FILE\s*=\s*"modapi-(\d+\.\d+\.\d+)\.zip"', ts_text)
+    b = re.search(r"CORE_ZIP_BASE64\s*=\s*((?:\s*\"[A-Za-z0-9+/=]*\"\s*\+?)+)", ts_text)
+    if not m or not b:
+        return None
+    data = base64.b64decode("".join(re.findall(r'"([A-Za-z0-9+/=]*)"', b.group(1))))
+    return m.group(1), hashlib.sha256(data).hexdigest()
+
+
+def released_shas(mod_id, version):
+    """[(where, sha256)] of the released zips of this version: a mod's entries in
+    the mod index (sf-mod-manager/index/mods/<id>.json), and for Mod API the copy
+    inside each released manager (its v* tags)."""
+    out = []
+    if mod_id == "modapi":
+        tags = git_out(MANAGER_DIR, "tag", "--list", "v*")
+        for tag in tags.split():
+            got = core_zip_of(git_out(MANAGER_DIR, "show", "%s:%s" % (tag, CORE_ZIP_TS)))
+            if got and got[0] == version:
+                out.append(("in the manager %s" % tag, got[1]))
+        return out
+    p = os.path.join(INDEX_REPO, "mods", mod_id + ".json")
+    if os.path.isfile(p):
+        try:
+            entry = json.loads(read(p))
+        except ValueError:
+            return out
+        for v in entry.get("versions", []):
+            if v.get("version") == version and v.get("sha256") and not v.get("todo"):
+                out.append(("in the mod index", v["sha256"]))
+    return out
 
 
 def _sfpack():
@@ -1279,18 +1323,18 @@ def cmd_publish_manager(args):
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if p.returncode not in (0, 1):
         die("couldn't reach the Pi")
-    live, live_build = "", 0
+    live = ""
     try:
         lj = json.loads(p.stdout.decode("utf-8") or "{}")
-        live, live_build = lj.get("version", ""), int(lj.get("build", 0))
+        live = lj.get("version", "")
     except (ValueError, TypeError):
         pass
-    # Newer = a higher version, or the same version built later (the manager's
-    # updater compares the same way: src-tauri/src/lib.rs).
-    if live and ver_tuple(ver) < ver_tuple(live):
-        die("the Pi already offers %s, newer than this %s" % (live, ver))
-    if live and ver_tuple(ver) == ver_tuple(live) and build_time <= live_build:
-        die("the Pi already has this build of %s (or a newer one); build again with .\\scripts\\release.ps1" % ver)
+    # A release needs a higher version than the live one (docs/VERSIONING.md).
+    # Managers up to 1.0.0 would also take the same version built later; newer
+    # ones only take a higher version (src-tauri/src/lib.rs).
+    if live and ver_tuple(ver) <= ver_tuple(live):
+        die("the Pi already offers %s: raise the manager's version above it (package.json, "
+            "src-tauri/tauri.conf.json, src-tauri/Cargo.toml) and build again" % live)
     latest = _manager_latest(ver, notes, sig, build_time, PUBLIC_SERVER, sha)
     print("Publishing Sir Fallen Mod Manager %s to the Pi (now there: %s)" % (ver, live or "none"))
     if not confirm("Every installed manager will update itself to this. Go ahead? [y/N] ", args):

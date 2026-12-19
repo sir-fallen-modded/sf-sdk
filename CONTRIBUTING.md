@@ -45,8 +45,9 @@ sf-mod-manager).
   zip listing, overlap report"; "sfmod: workspace paths and write guard".
 - If the reason isn't obvious, say why in the body.
 - Mention the SPEC section if you follow or change one (`SPEC 6.1`).
-- **Don't change version numbers.** Everything stays `1.0.0` until the public
-  release. Add notes under `## 1.0.0` in `CHANGELOG.md`.
+- **Don't change version numbers** in a pull request: they're raised when a
+  release is made ([docs/VERSIONING.md](docs/VERSIONING.md)). Add notes under
+  `## Unreleased` at the top of `CHANGELOG.md`.
 
 ## Code
 

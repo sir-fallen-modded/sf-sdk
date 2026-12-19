@@ -12,6 +12,7 @@ Mods are not in this repo. Each mod is its own repo in `../mods/<id>`
   [docs/SPEC.md](docs/SPEC.md).
 - Rules every mod follows: [MOD_RULES.md](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md),
   in the mod list ([sf-mod-manager/index](https://github.com/sir-fallen-modded/sf-mod-manager/tree/main/index)).
+- Versions and releases: [docs/VERSIONING.md](docs/VERSIONING.md).
 - How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
   [Code of conduct](CODE_OF_CONDUCT.md). [Security](SECURITY.md).
 
@@ -159,7 +160,7 @@ python3 -m unittest discover -s tests
 - `devplay.ps1` starts the game with some mods without the manager. Like the
   manager, it plays on your real save and backs it up first. Testing through
   the manager (Add mod folder) is the main way.
-- Everything stays version `1.0.0` until the public release.
+- Every release gets a new version ([docs/VERSIONING.md](docs/VERSIONING.md)).
 
 ## Licence
 
