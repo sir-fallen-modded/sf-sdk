@@ -55,9 +55,9 @@ sf-mod-manager).
   autoload plan are in `tools/sfmodlib.py` and in the manager
   (`src/core/resolve.ts`, `src/core/overridecfg.ts`). Change both, and keep the
   test vectors (SPEC 6.2) passing in both.
-- Mod API's links in `mods/modapi/res/sfmods/modapi/ext/` and the level replacements
-  are generated. Change `tools/convert_rules.json` and run `sfmod convert`
-  instead of editing them.
+- Mod API's links in `mods/modapi/res/sfmods/modapi/ext/` and the level
+  replacements are ordinary source: edit them, then run `sfmod modapi-update`
+  to update the manifest's extension list. README, "Maintaining Mod API".
 - Plain, short comments and docs.
 
 ## Testing in the game safely

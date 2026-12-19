@@ -4,8 +4,7 @@
 Run from Windows with .\\sfmod.ps1 <command> (it runs this in WSL), or with
 python3 in WSL from sf-sdk: python3 tools/sfmod.py <command>.
 
-    convert              fork scripts -> Mod API's extensions (convert_rules.json), into mods/modapi
-    sync [mod]           copy the fork's new files into the feature mods (mods/<id>/sync.json)
+    modapi-update        maintainers: Mod API's extension list from its files; after a game update, merge it in
     check [ids] [--json] manifest v2 rules, the scanner, and the overlap report of the mods together
     order [ids]          the load order of these mods (plus Mod API and what they require)
     build [ids|all]      check, then zip each mod into sf-sdk/dist/<id>-<version>.zip
@@ -23,7 +22,7 @@ python3 in WSL from sf-sdk: python3 tools/sfmod.py <command>.
 
 publish and publish-manager never reach the Pi before the launch (PI_PUBLISH_BLOCKED);
 after it, only with --target pi AND SF_ALLOW_PI=1.
-Paths: SF_WORKSPACE, SF_MODS, SF_BASE, SF_VANILLA, SF_FORK, SF_MANAGER,
+Paths: SF_WORKSPACE, SF_MODS, SF_VANILLA, SF_OLD (modapi-update), SF_MANAGER,
 SF_PUBLISH_DIR, SF_INDEX_REPO, SF_EDITION (next|live), SF_GAME (api|decompile).
 Nothing here starts Godot or the game.
 """
@@ -49,32 +48,54 @@ import gameapi as G  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.dirname(HERE)
 # The public workspace: sf-sdk sits in it, and each mod is its own repo in
-# WORKSPACE/mods/<id>. The originals (the friends-test build, the decompile,
-# the forks) are one level up, and are only ever READ (SPEC 13.1).
+# WORKSPACE/mods/<id>. The decompiles are one level up, and are only ever
+# READ (SPEC 13.1).
 WORKSPACE = os.path.abspath(os.environ.get("SF_WORKSPACE", os.path.dirname(SDK)))
 CODING = os.path.dirname(WORKSPACE)
-# Three copies of the game's scripts (3-way merge, like git):
-#   BASE     what the level editor fork started from (3.000.007, August 2026)
-#   VANILLA  the game as it is now on Steam (decompiled with the developer's OK)
-#   FORK     the level editor fork
-BASE = os.environ.get("SF_BASE", os.path.join(CODING, "sir-fallen-multiplayer"))
-_CURRENT = os.path.join(CODING, "SIR FALLEN DECEMBER DECOMP")
-VANILLA = os.environ.get("SF_VANILLA", _CURRENT if os.path.isdir(_CURRENT) else BASE)
+# The decompiled game (with the developer's OK): a folder named
+# "SIR FALLEN ... DECOMP" next to the workspace, holding the game's project.godot.
+# Only ever read. Normally there is one, the latest game version. During a game
+# update there are two: VANILLA is the newest version, and modapi-update merges the
+# update into Mod API from the one Mod API is built against (SPEC 13.5).
+# SF_VANILLA (and, for modapi-update, SF_OLD) pick folders by hand.
+DECOMP_GLOB = "SIR FALLEN*DECOMP*"
+
+
+def _version_key(v):
+    try:
+        return tuple(int(x) for x in v.split("."))
+    except ValueError:
+        return ()
+
+
+def decomps():
+    """{folder: game version} for the decompiles next to the workspace."""
+    out = {}
+    if os.path.isdir(CODING):
+        for d in sorted(os.listdir(CODING)):
+            p = os.path.join(CODING, d)
+            if fnmatch.fnmatch(d.upper(), DECOMP_GLOB) and os.path.isfile(os.path.join(p, "project.godot")):
+                out[p] = G.read_project(p)[1]
+    return out
+
+
+def _newest_decomp():
+    found = decomps()
+    return max(found, key=lambda p: _version_key(found[p])) if found else ""
+
+
+VANILLA = os.environ.get("SF_VANILLA") or _newest_decomp()
 # What check/build/pack know about the game: the decompile when it's here,
 # otherwise sf-sdk/game_api/game_api.json (made by `sfmod game-api`; outside
 # modders have only this). SF_GAME=api or SF_GAME=decompile picks one.
 GAME_API = os.path.join(SDK, "game_api", "game_api.json")
-HAVE_DECOMP = os.path.isdir(VANILLA) and ("SF_VANILLA" in os.environ or VANILLA == _CURRENT)
-FORK = os.environ.get("SF_FORK", os.path.join(CODING, "sir-fallen-level-editor"))
+HAVE_DECOMP = bool(VANILLA) and os.path.isdir(VANILLA)
+NO_DECOMP = 'no decompile: put the game\'s in a "SIR FALLEN ... DECOMP" folder next to the workspace, or set SF_VANILLA'
 MODS = os.path.abspath(os.environ.get("SF_MODS", os.path.join(WORKSPACE, "mods")))
 DIST = os.path.join(SDK, "dist")
 KEYS = os.path.join(SDK, "keys")          # TEST keys in the workspace (git-ignored)
 PRIVATE = os.path.join(KEYS, "mods_private.pem")
 PUBLIC = os.path.join(KEYS, "mods_public.pem")
-RULES = os.path.join(HERE, "convert_rules.json")
-RESOLVED = os.path.join(HERE, "resolved")     # hand-merged members, one file each
-CONFLICTS = os.path.join(HERE, "conflicts")   # written by convert when a merge needs a hand
-CORE_EXT = os.path.join(MODS, "modapi", "res", "sfmods", "modapi", "ext")
 MANAGER_DIR = os.path.abspath(os.environ.get("SF_MANAGER", os.path.join(WORKSPACE, "sf-mod-manager")))
 PUBLISH = os.path.abspath(os.environ.get("SF_PUBLISH_DIR", os.path.join(WORKSPACE, "_local_publish")))
 INDEX_REPO = os.path.abspath(os.environ.get("SF_INDEX_REPO", os.path.join(WORKSPACE, "sf-mod-manager", "index")))
@@ -111,8 +132,8 @@ def _inside(p, root):
 
 
 def _originals():
-    """Folders sfmod must never write to: the friends-test build and the decompile."""
-    out = [BASE, VANILLA, FORK]
+    """Folders sfmod must never write to: the decompiles and the old forks."""
+    out = [p for p in [VANILLA, os.environ.get("SF_OLD", "")] if p] + list(decomps())
     if os.path.isdir(CODING):
         for d in os.listdir(CODING):
             if d.startswith("sir-fallen-") or d in ("sf-mod-manager", "SIR FALLEN DECEMBER DECOMP"):
@@ -198,175 +219,234 @@ def ver_tuple(v):
 
 
 # ---------------------------------------------------------------------------
-# convert: fork -> Mod API extension scripts
+# modapi-update: game updates -> Mod API (maintainers; SPEC 13.5)
 # ---------------------------------------------------------------------------
-
-GENERATED_HEADER = """# GENERATED by sir-fallen-sdk/tools/sfmod.py convert -- do not edit by hand.
-# Source: {fork_rel} (the level editor fork) against {van_rel} (3.000.007).
-# Change tools/convert_rules.json and run `sfmod convert` again instead.
+# Mod API's files in mods/modapi are the source: edit them by hand. The game's
+# code is in them in two places: the functions its extensions override (ext/,
+# hand/), and the two full replacements (levels/level_base.gd, levels/level.gd).
 #
-# Overrides only the members the fork changed; everything else is the live
-# game's own code. Overridden bodies are the fork's, written against 3.000.007:
-# if the Steam build changed one of them, the loader reports it as drift.
-"""
+# `modapi-update` keeps the manifest's extension list in step with those files. After
+# a game update it first merges the update into them, the way git merges a
+# branch: base = the decompile Mod API is built against (game_version.txt),
+# ours = Mod API, theirs = the new decompile.
+
+MODAPI = os.path.join(MODS, "modapi")
+MODAPI_RES = os.path.join(MODAPI, "res")
+MODAPI_EXT = os.path.join(MODAPI_RES, "sfmods", "modapi", "ext")
+GAME_VERSION_FILE = os.path.join(MODAPI, "game_version.txt")
+MARKER_RE = re.compile(r"^(<<<<<<<|>>>>>>>) ", re.M)
 
 
-def _apply_replacements(text, reps, where):
-    for r in reps:
-        n = text.count(r["find"])
-        if n == 0:
-            print("  ! rule did not match in %s: %r" % (where, r["find"][:60]))
-            continue
-        if r.get("count") and n != r["count"]:
-            print("  ! rule matched %d times (expected %d) in %s: %r" % (n, r["count"], where, r["find"][:60]))
-        text = text.replace(r["find"], r["with"])
-    return text
-
-
-def _key_file(rel, key):
-    return rel.replace("/", "__") + "__" + key.replace(":", "_") + ".gd"
-
-
-def merge3(base_text, game_text, fork_text):
-    """git merge-file: (merged text, number of conflicts)."""
+def merge3(base_text, ours_text, theirs_text, labels=("Mod API", "base", "game")):
+    """git merge-file: (merged text, number of conflicts). Conflicts carry <<<<<<< markers."""
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         paths = []
-        for name, t in (("game", game_text), ("base", base_text), ("fork", fork_text)):
+        for name, t in (("ours", ours_text), ("base", base_text), ("theirs", theirs_text)):
             fp = os.path.join(d, name)
             with open(fp, "w", encoding="utf-8", newline="\n") as f:
                 f.write(t + "\n")
             paths.append(fp)
-        p = subprocess.run(["git", "merge-file", "-p", "-L", "game (now)", "-L", "base (3.000.007)", "-L", "fork",
+        p = subprocess.run(["git", "merge-file", "-p", "-L", labels[0], "-L", labels[1], "-L", labels[2],
                             paths[0], paths[1], paths[2]], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if p.returncode < 0:
             die("git merge-file failed: " + p.stderr.decode(errors="replace"))
         return p.stdout.decode("utf-8").rstrip("\n"), p.returncode
 
 
-def convert_file(rel, rules, gl):
-    btext = read(os.path.join(BASE, rel))
-    vtext = read(os.path.join(VANILLA, rel))
-    ftext = read(os.path.join(FORK, rel))
-    bm = gd_index(split(btext))
-    vm = gd_index(split(vtext))
-    fm_list = split(ftext)
-    frule = rules["files"].get(rel, {})
-    drop = set(frule.get("drop", []))
-    force = set(frule.get("force", []))
-    report = {"changed": [], "added": [], "dropped": [], "merged": [], "resolved": [], "conflict": [], "manual": []}
+SKIP_KINDS = ("extends", "class_name", "other")
 
-    head_parts, body_parts = [], []
-    overridden = []
-    for m in fm_list:
-        if m.kind in ("extends", "class_name", "other"):
+
+def merge_members(ours_text, old_text, new_text, full=False, labels=("Mod API", "base", "game")):
+    """Merge a game update into one Mod API script, member by member.
+
+    ours_text: Mod API's file. old_text / new_text: the game's script before and
+    after the update. full=False for an extension (it holds only the members Mod
+    API overrides or adds); full=True for a full replacement (it holds the whole
+    game script), which also takes the members the game added or removed.
+    Returns (text, report) with report lists merged/conflict/added/removed/manual."""
+    ours = split(ours_text)
+    om, nm = gd_index(split(old_text)), gd_index(split(new_text))
+    rep = {"merged": [], "conflict": [], "added": [], "removed": [], "manual": []}
+    out = ours_text
+    cur = {m.key: m.text for m in ours if m.kind not in SKIP_KINDS}
+
+    def put(key, new):
+        nonlocal out
+        old = cur[key]
+        if out.count(old) != 1:
+            rep["manual"].append("%s: not found exactly once in the file, so not merged" % key)
+            return False
+        if new == "":
+            gap = "\n\n" + old
+            out = out.replace(gap, "", 1) if out.count(gap) == 1 else out.replace(old, "", 1)
+            del cur[key]
+        else:
+            out = out.replace(old, new, 1)
+            cur[key] = new
+        return True
+
+    if extends_of(old_text) != extends_of(new_text):
+        rep["manual"].append("the game script now extends %s (was %s)" % (extends_of(new_text), extends_of(old_text)))
+    for m in ours:
+        if m.kind in SKIP_KINDS:
             continue
-        if m.key in drop:
-            report["dropped"].append(m.key)
+        o, n = om.get(m.key), nm.get(m.key)
+        if o is None and n is None:
+            continue                                   # Mod API's own member
+        if o is None:
+            rep["manual"].append("%s: the game has one now too" % m.key)
             continue
-        b = bm.get(m.key)
-        v = vm.get(m.key)
-        if b is not None and b.code == m.code and m.key not in force:
-            continue                                  # the fork didn't change it
-        text = m.text
-        if b is not None and v is None:
-            report["manual"].append(m.key + " is gone from the game now; the fork's change to it is not applied")
-            continue
-        game_changed = (b is not None and v is not None and v.code != b.code) or (b is None and v is not None and v.code != m.code)
-        if game_changed:
-            res = os.path.join(RESOLVED, _key_file(rel, m.key))
-            if os.path.exists(res):
-                text = read(res).rstrip("\n")
-                report["resolved"].append(m.key)
+        if n is None:
+            if full and m.code == o.code and put(m.key, ""):
+                rep["removed"].append(m.key)
             else:
-                merged, n = merge3(b.text if b is not None else "", v.text, m.text)
-                if n == 0:
-                    text = merged
-                    report["merged"].append(m.key)
+                rep["manual"].append("%s is gone from the game; Mod API still has it" % m.key)
+            continue
+        if o.code == n.code:
+            continue                                   # the game didn't change it
+        if m.code == o.code:
+            if put(m.key, n.text):                     # Mod API had the game's own version
+                rep["merged"].append(m.key)
+            continue
+        merged, conflicts = merge3(o.text, m.text, n.text, labels)
+        if put(m.key, merged):
+            rep["conflict" if conflicts else "merged"].append(m.key)
+    if full:
+        prev = None
+        for n in split(new_text):
+            if n.kind in SKIP_KINDS:
+                continue
+            if n.key not in om and n.key not in cur:
+                if prev is not None and out.count(cur[prev]) == 1:
+                    out = out.replace(cur[prev], cur[prev] + "\n\n" + n.text, 1)
                 else:
-                    write(os.path.join(CONFLICTS, _key_file(rel, m.key)), merged + "\n")
-                    report["conflict"].append(m.key)
+                    out = out.rstrip("\n") + "\n\n" + n.text + "\n"
+                cur[n.key] = n.text
+                rep["added"].append(n.key)
+            if n.key in cur:
+                prev = n.key
+    return out, rep
+
+
+def _modapi_scripts(man):
+    """[(game script rel, Mod API file rel under res/, full)] for the manifest's extensions."""
+    out = []
+    for e in man.get("extensions", []) or []:
+        t = e.get("target", "")
+        if not t.startswith("res://"):
+            continue
+        if e.get("replace"):
+            out.append((t[6:], e["replace"][6:], True))
+        elif isinstance(e.get("script"), str) and e["script"].startswith("res://"):
+            out.append((t[6:], e["script"][6:], False))
+    return out
+
+
+def _markers():
+    """Mod API files that still have merge conflict markers."""
+    bad = []
+    for d, dirs, fs in os.walk(MODAPI_RES):
+        dirs[:] = [x for x in dirs if not x.startswith(".")]
+        for f in fs:
+            if f.endswith(".gd") and MARKER_RE.search(read(os.path.join(d, f))):
+                bad.append(os.path.relpath(os.path.join(d, f), MODAPI).replace(os.sep, "/"))
+    return sorted(bad)
+
+
+def _read_game(root, rel):
+    p = os.path.join(root, rel)
+    return read(p) if os.path.isfile(p) else None
+
+
+def update_modapi(man, old_root, old_ver, new_ver, lines):
+    """Merge the game's changes between two decompiles into Mod API's files. Returns the conflicts."""
+    labels = ("Mod API", "game %s" % old_ver, "game %s" % new_ver)
+    conflicts = []
+    for rel, mine, full in _modapi_scripts(man):
+        path = os.path.join(MODAPI_RES, mine)
+        old, new = _read_game(old_root, rel), _read_game(VANILLA, rel)
+        if old is None or new is None:
+            msg = "the game %s has no %s" % (old_ver if old is None else new_ver, rel)
+            lines += ["## " + rel, "- **manual**: " + msg, ""]
+            print("%-55s ! %s" % (rel, msg))
+            continue
+        if old == new:
+            continue
+        text, rep = merge_members(read(path), old, new, full, labels)
+        if text != read(path):
+            write(path, text)
+        lines.append("## %s%s" % (rel, " (full replacement)" if full else ""))
+        for k in ("merged", "added", "removed", "conflict", "manual"):
+            if rep[k]:
+                lines.append("- **%s**: %s" % (k, ", ".join(rep[k])))
+        lines.append("")
+        conflicts += [(mine, k) for k in rep["conflict"]]
+        print("%-55s %d merged, %d added, %d removed%s%s" % (
+            rel, len(rep["merged"]), len(rep["added"]), len(rep["removed"]),
+            ("  (%d manual)" % len(rep["manual"])) if rep["manual"] else "",
+            ("  CONFLICTS: %d" % len(rep["conflict"])) if rep["conflict"] else ""))
+    return conflicts
+
+
+def _keep_order(old, now):
+    """The names in now, in old's order, new ones appended in now's order."""
+    have = set(now)
+    return [x for x in old if x in have] + [x for x in now if x not in set(old)]
+
+
+def refresh_modapi(man, lines):
+    """The manifest's extension list from Mod API's files and the decompile:
+    new ext/ files get an entry, and every entry's overrides and vanilla_methods
+    are brought up to date. The .remap of each full replacement is rewritten."""
+    exts = man.setdefault("extensions", [])
+    known = {e.get("script") for e in exts}
+    autoload_of = {p[6:]: n for n, p in VANILLA_AUTOLOADS}
+    if os.path.isdir(MODAPI_EXT):
+        for d, dirs, fs in os.walk(MODAPI_EXT):
+            dirs.sort()
+            for f in sorted(fs):
+                if not f.endswith(".gd"):
                     continue
-        elif b is None and v is not None:
-            continue                                  # the game now has the fork's addition, identically
-        mrep = [r for r in frule.get("replace", []) if r.get("in") == m.key]
-        if mrep:
-            text = _apply_replacements(text, mrep, rel + " " + m.key)
-        if v is None:
-            report["added"].append(m.key)
-            if m.kind == "func":
-                body_parts.append(text)
-                if m.static:
-                    report["manual"].append(m.key + " is a new static func; static calls through the class name won't see it")
-            else:
-                head_parts.append(text)
+                rel = os.path.relpath(os.path.join(d, f), MODAPI_EXT).replace(os.sep, "/")
+                script = "res://sfmods/modapi/ext/" + rel
+                if script in known:
+                    continue
+                if not os.path.isfile(os.path.join(VANILLA, rel)):
+                    print("  ! %s: the game has no %s, so it isn't an extension" % (script, rel))
+                    continue
+                e = {"target": "res://" + rel, "script": script, "overrides": []}
+                if rel in autoload_of:
+                    e["autoload"] = autoload_of[rel]
+                exts.append(e)
+                lines.append("- new extension: res://%s" % rel)
+                print("New extension: res://%s%s" % (rel, (" (autoload %s)" % e["autoload"]) if "autoload" in e else ""))
+    for e in exts:
+        t = e.get("target", "")
+        if e.get("manual") or not t.startswith("res://"):
+            continue
+        rel = t[6:]
+        vtext = _read_game(VANILLA, rel)
+        if vtext is None:
+            print("  ! %s: the game has no %s any more" % (e.get("script") or e.get("replace"), rel))
+            continue
+        vmembers = split(vtext)
+        e["vanilla_methods"] = sorted({m.name for m in vmembers if m.kind == "func"})
+        if e.get("replace"):
+            mine = e["replace"][6:]
+            vm = gd_index(vmembers)
+            changed = [m.name for m in split(read(os.path.join(MODAPI_RES, mine)))
+                       if m.kind == "func" and m.key in vm and vm[m.key].code != m.code]
+            e["overrides"] = _keep_order(e.get("overrides") or [], changed)
+            write(os.path.join(MODAPI_RES, mine + ".remap"), '[remap]\n\npath="res://%s"\n' % mine)
         else:
-            if m.kind == "func":
-                report["changed"].append(m.key)
-                overridden.append(m.name)
-                if m.static:
-                    report["manual"].append(m.key + " is static: an override is not reached through the class name")
-                body_parts.append(text)
-            elif rel in set(rules.get("replace_targets", [])):
-                report["changed"].append(m.key)       # a full replacement can redeclare it
-                head_parts.append(text)
-            else:
-                report["manual"].append(m.key + " changed but can't be redeclared in an extension (add a drop or replace rule)")
-    for key in bm:
-        if key not in {m.key for m in fm_list}:
-            report["manual"].append(key + " was removed in the fork (the game's is kept)")
-
-    out = GENERATED_HEADER.format(fork_rel=os.path.relpath(FORK, CODING), van_rel=os.path.relpath(VANILLA, CODING))
-    out += 'extends "res://%s"\n\n' % rel
-    joined = "\n\n".join(head_parts + body_parts)
-    # Class names that only exist in mods are reached through preload consts.
-    consts = []
-    for cname, path in rules.get("class_refs", {}).items():
-        if re.search(r"\b%s\b" % re.escape(cname), joined):
-            consts.append('const %s = preload("%s")' % (cname, path))
-    if consts:
-        out += "\n".join(consts) + "\n\n"
-    out += joined + "\n"
-    if frule.get("append"):
-        out += "\n" + frule["append"].rstrip() + "\n"
-    out = _apply_replacements(out, frule.get("replace_all", []), rel)
-    for r in gl:
-        out = re.sub(r["regex"], r["with"], out)
-
-    vanilla_methods = sorted({m.name for m in split(vtext) if m.kind == "func"})
-    return out, overridden, vanilla_methods, report
-
-
-CORE_REPLACE = os.path.join(MODS, "modapi", "res", "sfmods", "modapi", "replace")
-
-REPLACE_HEADER = """# GENERATED by sir-fallen-sdk/tools/sfmod.py convert -- do not edit by hand.
-# A FULL REPLACEMENT of res://{rel}: the game's current script ({van_rel}) with the
-# level editor fork's changes applied (tools/convert_rules.json). Mod API's
-# {rel}.remap points that path at this file, which sits at the same path.
-#
-# Replaced rather than extended because this script has a class_name: in the
-# game's Godot build, taking over a class_name script's path breaks every script
-# compiled later that inherits from it (mod-poc lab, 2026-12-06).
-"""
-
-
-def merge_file(rel, ext_text):
-    """The game's 3.000.007 file with the members the extension overrides or adds."""
-    vanilla = split(read(os.path.join(VANILLA, rel)))
-    ext = [m for m in split(ext_text) if m.kind not in ("extends", "class_name", "other")]
-    ext_by_key = {m.key: m for m in ext}
-    used, parts = set(), []
-    for vm in vanilla:
-        if vm.key in ext_by_key:
-            parts.append(ext_by_key[vm.key].text)
-            used.add(vm.key)
-        else:
-            parts.append(vm.text)
-    extra = [m.text for m in ext if m.key not in used]
-    if extra:
-        parts.append("# --- added by the level editor fork / Mod API ---")
-        parts.extend(extra)
-    return REPLACE_HEADER.format(rel=rel, van_rel=os.path.relpath(VANILLA, CODING)) + "\n" + "\n\n".join(parts) + "\n"
+            src = read(os.path.join(MODAPI_RES, e["script"][6:]))
+            defined = set(L.func_info(src))
+            below = set(game_methods(t) or set())
+            old = e.get("overrides") or []
+            now = [x for x in old if x in defined and x in below]
+            now += sorted((defined & below) - set(now) - L.NEVER_SUPER)
+            e["overrides"] = _keep_order(old, now)
 
 
 def gen_game_levels():
@@ -391,191 +471,63 @@ def gen_game_levels():
                         val = line[len('level_name = "'):].rstrip("\n").rstrip('"')
                         out["res://" + os.path.relpath(p, VANILLA).replace(os.sep, "/")] = val.replace('\\"', '"').replace("\\\\", "\\")
                         break
-    dest = os.path.join(MODS, "modapi", "res", "sfmods", "modapi", "game_levels.json")
+    dest = os.path.join(MODAPI_RES, "sfmods", "modapi", "game_levels.json")
     save_json(dest, dict(sorted(out.items())))
     return len(out)
 
 
-def cmd_convert(args):
-    rules = load_json(RULES)
-    files = rules["targets"]
-    autoload_of = rules.get("autoload_targets", {})
-    replace = set(rules.get("replace_targets", []))
-    order = rules.get("order", [])
-    entries, lines = [], ["# Convert report", "", "Generated by `sfmod convert`. Review the *manual* lines.", ""]
-    conflicts = []
-    for d in (CORE_EXT, CORE_REPLACE, CONFLICTS):
-        if os.path.isdir(d):
-            rmtree(d)
-    for rel in list(replace):
-        for f in (rel, rel + ".remap"):
-            fp = os.path.join(MODS, "modapi", "res", f)
-            if os.path.exists(fp):
-                remove(fp)
-    for rel in sorted(files, key=lambda r: (order.index(r) if r in order else len(order), r)):
-        out, overridden, vmethods, rep = convert_file(rel, rules, rules.get("global_regex", []))
-        if rel in replace:
-            # The replacement sits at the game script's OWN path, and the .remap
-            # points that path at itself: Godot checks a class_name against the
-            # path the code was loaded from (stage 3, 2026-12-06), and follows a
-            # .remap only once.
-            write(os.path.join(MODS, "modapi", "res", rel), merge_file(rel, out))
-            write(os.path.join(MODS, "modapi", "res", rel + ".remap"),
-                  '[remap]\n\npath="res://%s"\n' % rel)
-            entries.append({
-                "target": "res://" + rel,
-                "replace": "res://" + rel,
-                "overrides": overridden,
-                "vanilla_methods": vmethods,
-            })
-            lines.append("## %s (full replacement)" % rel)
-            for k in ("changed", "added", "dropped", "merged", "resolved", "conflict", "manual"):
-                if rep[k]:
-                    lines.append("- **%s**: %s" % (k, ", ".join(rep[k])))
-            lines.append("")
-            conflicts += [(rel, k) for k in rep["conflict"]]
-            print("%-55s replaced: %2d changed, %2d added, %d merged, %d hand-merged%s" % (rel, len(rep["changed"]), len(rep["added"]), len(rep["merged"]), len(rep["resolved"]), ("  CONFLICTS: %d" % len(rep["conflict"])) if rep["conflict"] else ""))
-            continue
-        # Every function the link defines that the game script (or a script it
-        # extends) has is an override, also ones the fork only added in a child.
-        inherited = set(L.func_info(out)) & game_methods("res://" + rel)
-        overridden += sorted(inherited - set(overridden) - L.NEVER_SUPER)
-        dest = os.path.join(CORE_EXT, rel)
-        write(dest, out)
-        entry = {
-            "target": "res://" + rel,
-            "script": "res://sfmods/modapi/ext/" + rel,
-            "overrides": overridden,
-            "vanilla_methods": vmethods,
-        }
-        if rel in autoload_of:
-            entry["autoload"] = autoload_of[rel]
-        entries.append(entry)
-        lines.append("## " + rel)
-        for k in ("changed", "added", "dropped", "merged", "resolved", "conflict", "manual"):
-            if rep[k]:
-                lines.append("- **%s**: %s" % (k, ", ".join(rep[k])))
-        lines.append("")
-        conflicts += [(rel, k) for k in rep["conflict"]]
-        print("%-55s %2d overridden, %2d added, %d merged, %d hand-merged%s%s" % (rel, len(rep["changed"]), len(rep["added"]), len(rep["merged"]), len(rep["resolved"]),
-                                                    ("  (%d manual)" % len(rep["manual"])) if rep["manual"] else "",
-                                                    ("  CONFLICTS: %d" % len(rep["conflict"])) if rep["conflict"] else ""))
-    man_path = os.path.join(MODS, "modapi", "manifest.json")
+def cmd_modapi_update(args):
+    """modapi-update: bring Mod API up to the decompile in VANILLA (the newest one).
+
+    Same game version as Mod API's game_version.txt: refresh the manifest's
+    extension list (overrides, vanilla_methods, new ext/ files), the .remap
+    files and game_levels.json. Newer: first merge the update into Mod API's
+    files from the decompile of the version it's built against (found next to
+    the workspace, or SF_OLD), then refresh."""
+    if not HAVE_DECOMP:
+        die("modapi-update reads the decompile; " + NO_DECOMP)
+    if not os.path.isfile(GAME_VERSION_FILE):
+        die("no %s: the game version Mod API is built against" % GAME_VERSION_FILE)
+    built = read(GAME_VERSION_FILE).strip()
+    new_ver = G.read_project(VANILLA)[1]
+    if not new_ver:
+        die("%s: project.godot has no config/version" % VANILLA)
+    use_game(G.from_decompile(VANILLA))
+    bad = _markers()
+    if bad:
+        die("these Mod API files still have merge conflicts (<<<<<<< markers); fix them first:\n   " + "\n   ".join(bad))
+    man_path = os.path.join(MODAPI, "manifest.json")
     man = load_json(man_path)
-    man["extensions"] = [e for e in man.get("extensions", []) if e.get("manual")] + entries
+    lines = ["# Mod API update report", "", "Generated by `sfmod modapi-update`. Review the *manual* and *conflict* lines.", ""]
+    print("Mod API is built against the game's %s; the decompile is %s (%s)." % (built, new_ver, os.path.basename(VANILLA)))
+    if _version_key(new_ver) < _version_key(built):
+        die("the decompile is older than the game Mod API is built against")
+    if new_ver != built:
+        old_root = os.environ.get("SF_OLD") or next((p for p, v in decomps().items() if v == built), "")
+        if not old_root or not os.path.isdir(old_root):
+            die("Mod API is built against %s. To merge the update to %s, modapi-update needs the %s decompile too:\n"
+                "keep it next to the workspace (a \"SIR FALLEN ... DECOMP\" folder) or set SF_OLD." % (built, new_ver, built))
+        old_ver = G.read_project(old_root)[1]
+        if old_ver != built:
+            die("SF_OLD is the game's %s, but Mod API is built against %s" % (old_ver, built))
+        print("Merging the game's changes %s -> %s into Mod API (old: %s)" % (built, new_ver, os.path.basename(old_root)))
+        lines += ["Game update %s -> %s." % (built, new_ver), ""]
+        conflicts = update_modapi(man, old_root, built, new_ver, lines)
+        write(GAME_VERSION_FILE, new_ver + "\n")
+        write(os.path.join(MODAPI, "UPDATE_REPORT.md"), "\n".join(lines) + "\n")
+        if conflicts:
+            print("\n%d function(s) were changed by both the game and Mod API, on the same lines." % len(conflicts))
+            print("They are in the files with <<<<<<< markers. Merge each by hand, then run modapi-update again:")
+            for path, k in conflicts:
+                print("   %s  %s" % (path, k))
+            sys.exit(1)
+    refresh_modapi(man, lines)
     save_json(man_path, man)
-    write(os.path.join(MODS, "modapi", "CONVERT_REPORT.md"), "\n".join(lines) + "\n")
-    print("Wrote %d extensions into mods/modapi (manifest updated, CONVERT_REPORT.md)." % len(entries))
-    print("Game level names for the exported game: %d (mods/modapi/res/sfmods/modapi/game_levels.json)" % gen_game_levels())
-    print("Game scripts: %s   base: %s   fork: %s" % (os.path.relpath(VANILLA, CODING), os.path.relpath(BASE, CODING), os.path.relpath(FORK, CODING)))
-    if conflicts:
-        print("\n%d member(s) were changed by both the game and the fork, on the same lines." % len(conflicts))
-        print("Each is in tools/conflicts/ with <<<<<<< markers. Merge it by hand, save it in tools/resolved/")
-        print("under the same name (no markers), and run convert again. Until then those members keep the GAME's version:")
-        for rel, k in conflicts:
-            print("   %s  %s" % (rel, k))
-        sys.exit(1)
-
-
-# ---------------------------------------------------------------------------
-# sync: fork's new files -> feature mods
-# ---------------------------------------------------------------------------
-
-def _import_deps(fork_root, rel):
-    """For an imported asset, the .import file and the files it produced."""
-    imp = os.path.join(fork_root, rel + ".import")
-    if not os.path.exists(imp):
-        return []
-    out = [rel + ".import"]
-    for m in re.finditer(r'"(res://\.godot/imported/[^"]+)"', read(imp)):
-        out.append(m.group(1)[len("res://"):])
-    return out
-
-
-def _walk(root, pattern):
-    base = os.path.join(root, pattern.split("*")[0]).rstrip("/")
-    if os.path.isfile(base):
-        return [os.path.relpath(base, root).replace("\\", "/")]
-    out = []
-    for d, _dirs, fs in os.walk(base):
-        for f in fs:
-            rel = os.path.relpath(os.path.join(d, f), root).replace("\\", "/")
-            if fnmatch.fnmatch(rel, pattern):
-                out.append(rel)
-    return sorted(out)
-
-
-def sync_mod(mod_id):
-    spec_path = os.path.join(MODS, mod_id, "sync.json")
-    if not os.path.exists(spec_path):
-        return
-    spec = load_json(spec_path)
-    res = os.path.join(MODS, mod_id, "res")
-    for keep in spec.get("clean", []):
-        p = os.path.join(res, keep)
-        if os.path.isdir(p):
-            rmtree(p)
-        elif os.path.isfile(p):
-            remove(p)
-    skip = spec.get("skip", [])
-    copied = 0
-    for pattern in spec["include"]:
-        for rel in _walk(FORK, pattern):
-            if any(fnmatch.fnmatch(rel, s) for s in skip):
-                continue
-            if rel.endswith((".import", ".uid")):
-                continue
-            ext = os.path.splitext(rel)[1].lower()
-            text_kinds = (".gd", ".tscn", ".tres", ".json", ".cfg", ".txt", ".md", ".gdshader", ".tas")
-            deps = _import_deps(FORK, rel)
-            if deps:
-                for d in deps:
-                    src = os.path.join(FORK, d)
-                    if not os.path.exists(src):
-                        print("  ! %s: imported file missing (open the fork in Godot once): %s" % (rel, d))
-                        continue
-                    copy_file(src, os.path.join(res, d))
-                    copied += 1
-                continue
-            if ext not in text_kinds and ext not in (".png", ".wav", ".ogg", ".ttf"):
-                continue
-            copy_file(os.path.join(FORK, rel), os.path.join(res, rel))
-            copied += 1
-    # files taken under another name: [{"from": fork path, "to": mod path}]
-    for c in spec.get("copy", []):
-        src = os.path.join(FORK, c["from"])
-        if not os.path.exists(src):
-            print("  ! %s: no %s in the fork" % (mod_id, c["from"]))
-            continue
-        copy_file(src, os.path.join(res, c["to"]))
-        copied += 1
-    # rewrites (class_name removal and the like), applied to the copies
-    for rw in spec.get("rewrite", []):
-        for rel in _walk(res, rw["files"]):
-            p = os.path.join(res, rel)
-            text = read(p)
-            new = text
-            for r in rw.get("replace", []):
-                new = new.replace(r["find"], r["with"])
-            for r in rw.get("regex", []):
-                new = re.sub(r["find"], r["with"], new, flags=re.M)
-            if rw.get("prepend") and rw["prepend"] not in new:
-                lines = new.split("\n")
-                at = 0
-                for i, ln in enumerate(lines[:5]):
-                    if ln.startswith("extends ") or ln.startswith("@tool"):
-                        at = i + 1
-                lines.insert(at, rw["prepend"])
-                new = "\n".join(lines)
-            if new != text:
-                write(p, new)
-    print("%-16s %4d files copied from the fork" % (mod_id, copied))
-
-
-def cmd_sync(args):
-    ids = args or [d for d in sorted(os.listdir(MODS)) if os.path.exists(os.path.join(MODS, d, "sync.json"))]
-    for i in ids:
-        sync_mod(i)
+    write(os.path.join(MODAPI, "UPDATE_REPORT.md"), "\n".join(lines) + "\n")
+    print("Mod API: %d extensions in the manifest; game level names: %d. Review the diff in mods/modapi." % (
+        len(man["extensions"]), gen_game_levels()))
+    if new_ver != built:
+        print("Next: sfmod game-api, check, build, and test the update in game.")
 
 
 # ---------------------------------------------------------------------------
@@ -634,7 +586,7 @@ def game():
         die("SF_GAME is api or decompile")
     if want == "decompile" or (want == "" and HAVE_DECOMP):
         if not os.path.isdir(VANILLA):
-            die("SF_GAME=decompile, but there is no decompile at %s (SF_VANILLA)" % VANILLA)
+            die("SF_GAME=decompile, but there is " + NO_DECOMP[3:])
         g = G.from_decompile(VANILLA)
     elif os.path.isfile(GAME_API):
         g = G.from_json(GAME_API)
@@ -1448,7 +1400,7 @@ def cmd_game_api(args):
     and the pictures/sounds/fonts a pack may replace (checksum, size). No code.
     --check: only say whether the committed file matches the decompile."""
     if not HAVE_DECOMP:
-        die("game-api reads the decompile, and there is none at %s (SF_VANILLA)" % VANILLA)
+        die("game-api reads the decompile; " + NO_DECOMP)
     text = G.dumps(G.generate(VANILLA))
     old = read(GAME_API) if os.path.isfile(GAME_API) else None
     if "--check" in args:
@@ -1637,7 +1589,7 @@ def cmd_devreport(_args):
 
 
 COMMANDS = {
-    "convert": cmd_convert, "sync": cmd_sync, "check": cmd_check, "build": cmd_build, "order": cmd_order,
+    "modapi-update": cmd_modapi_update, "check": cmd_check, "build": cmd_build, "order": cmd_order,
     "keygen": cmd_keygen, "index": cmd_index, "publish": cmd_publish, "publish-manager": cmd_publish_manager,
     "status": cmd_status, "devprep": cmd_devprep, "devreport": cmd_devreport,
     "vendor-scanner": cmd_vendor_scanner, "pack": cmd_pack, "pack-template": cmd_pack_template,

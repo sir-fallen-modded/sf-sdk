@@ -39,9 +39,9 @@ SFBoot._init (before any game script runs):
 |---|---|---|
 | Loader | `loader/sfboot/boot.gd` | Ships inside the manager. Safety, mounting, gate, chains, report |
 | Packs | `loader/sfboot/packs.gd` | Resource packs (area E). boot.gd calls it only when a pack is on |
-| Mod API | `../mods/modapi` | Always on, ships inside the manager. The SF API (`mod_api.gd`), the fork's game-script changes as links (`ext/`, generated), the Bhop Fix, the paid-DLC guard, the Mods pages, leaderboard routing |
+| Mod API | `../mods/modapi` | Always on, ships inside the manager. The SF API (`mod_api.gd`), the shared game-script changes as links (`ext/`), the Bhop Fix, the paid-DLC guard, the Mods pages, leaderboard routing |
 | Mods | `../mods/<id>` | One git repo each. Files, autoloads, links on game scripts, SF API registrations |
-| SDK tool | `tools/sfmod.py` (+ `sfmodlib.py`) | convert, sync, check, order, build, keygen, index, publish, devprep, devreport |
+| SDK tool | `tools/sfmod.py` (+ `sfmodlib.py`) | modapi-update, check, order, build, keygen, index, publish, devprep, devreport |
 | Tests | `tests/` | `python3 -m unittest discover -s tests` in WSL |
 
 ## Manifests
@@ -149,9 +149,9 @@ priority is asked first; ties go by load order.
 - **Claims and reserved actions**: `dev_console_key` (the ` key) and
   `player_tick`. Reserved actions lose their keys after every bind pass.
 
-Mod API's own game-script changes call the API instead of naming a mod. They are
-generated: change `tools/convert_rules.json` and run `sfmod convert`. Never edit
-`mods/modapi/res/sfmods/modapi/ext/` or the level replacements by hand.
+Mod API's own game-script changes call the API instead of naming a mod. They
+are ordinary source: edit them, then run `sfmod modapi-update` to update the
+manifest's extension list.
 
 **Mods made for sf_api 1** still load, but nothing registers them: Mod API has
 no bridge and no stub autoloads any more (removed in Wave 2). ModAPI adds a
@@ -223,17 +223,24 @@ the rest. Mods reach boards through `ModAPI.register_board_provider`.
   files and records the commit and sha256s in `VENDORED.txt`). Scanner errors are only warnings for v1 manifests and for Mod API
   (Mod API's `scan_allow.json` is Frogorian's own list).
 
-## Three copies of the game's code
+## Game updates
 
-`sfmod convert` does a 3-way merge per function, like git:
-- **base:** `sir-fallen-multiplayer` (3.000.007), what the fork started from;
-- **game:** `SIR FALLEN DECEMBER DECOMP`, what Steam runs now;
-- **fork:** `sir-fallen-level-editor`.
+`sfmod modapi-update` (maintainers) merges a game update into Mod API, per
+function, like git:
+- **base:** the decompile Mod API is built against (`mods/modapi/game_version.txt`);
+- **ours:** Mod API's files;
+- **theirs:** the new decompile.
 
-A function only the fork changed takes the fork's version. One both changed is
-merged with `git merge-file`; hand merges live in `tools/resolved/`. New
-overlaps go to `tools/conflicts/` and convert stops. After a game update:
-decompile again, point `SF_VANILLA` at it, run `convert`, resolve what it lists.
+A function only the game changed, where Mod API had the game's own version
+(the full replacements), takes the game's. One both changed is merged with
+`git merge-file`; overlaps get `<<<<<<<` markers in Mod API's file, and
+it refuses to run again until they are gone. The full replacements also
+take the functions the game added or removed. Steps: README, "Maintaining
+Mod API".
+
+(Until 2026-12-18 an `sfmod convert` generated Mod API from the August level
+editor fork, with hand edits in `tools/convert_rules.json`; that output is
+now the source.)
 
 ## Old levels and moved game files
 
