@@ -53,7 +53,7 @@ The guards:
 ## After a game update
 
 1. Mod API maintainer: `modapi-update`, then a Mod API patch (or minor), and a
-   manager patch to ship it ([Maintaining Mod API](../README.md#maintaining-mod-api)).
+   manager patch to ship it ([MAINTAINING.md](MAINTAINING.md)).
 2. SDK: `game-api`, then an SDK minor with the new `game_api.json`.
 3. Mods: a mod that lists `game_builds` keeps players on the old game build
    (the manager keeps a copy of it) until it lists the new one. Once the mod

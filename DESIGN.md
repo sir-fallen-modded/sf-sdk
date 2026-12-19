@@ -235,8 +235,8 @@ A function only the game changed, where Mod API had the game's own version
 (the full replacements), takes the game's. One both changed is merged with
 `git merge-file`; overlaps get `<<<<<<<` markers in Mod API's file, and
 it refuses to run again until they are gone. The full replacements also
-take the functions the game added or removed. Steps: README, "Maintaining
-Mod API".
+take the functions the game added or removed. Steps:
+[docs/MAINTAINING.md](docs/MAINTAINING.md).
 
 (Until 2026-12-18 an `sfmod convert` generated Mod API from the August level
 editor fork, with hand edits in `tools/convert_rules.json`; that output is

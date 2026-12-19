@@ -58,7 +58,7 @@ sf-mod-manager).
   test vectors (SPEC 6.2) passing in both.
 - Mod API's links in `mods/modapi/res/sfmods/modapi/ext/` and the level
   replacements are ordinary source: edit them, then run `sfmod modapi-update`
-  to update the manifest's extension list. README, "Maintaining Mod API".
+  to update the manifest's extension list. See [docs/MAINTAINING.md](docs/MAINTAINING.md).
 - Plain, short comments and docs.
 
 ## Testing in the game safely
